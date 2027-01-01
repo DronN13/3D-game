@@ -36,7 +36,17 @@
     {id:'emoji_luxe',cat:'Паки эмодзи',name:'Midnight Luxe',desc:'🌙 💎 🖤 🥂 ✨ 👑 — тёмный премиальный стиль.',price:900,icon:'💎'},
     {id:'emoji_cute',cat:'Паки эмодзи',name:'Cute Garage',desc:'🐼 🐸 🐱 💖 🌈 ⭐ — милый набор.',price:500,icon:'🐼'},
     {id:'emoji_meme',cat:'Паки эмодзи',name:'Chaos Mode',desc:'🤡 💀 🗿 🫠 😂 🧨 — мемный набор.',price:750,icon:'💀'},
-    {id:'emoji_champ',cat:'Паки эмодзи',name:'Champion Gold',desc:'🏆 🥇 👑 🔥 ⭐ 🚀 — набор победителя.',price:1100,icon:'🏆'}
+    {id:'emoji_champ',cat:'Паки эмодзи',name:'Champion Gold',desc:'🏆 🥇 👑 🔥 ⭐ 🚀 — набор победителя.',price:1100,icon:'🏆'},
+    {id:'race_number_decal',cat:'Наклейки и ливреи',name:'Race Number Vinyl',desc:'Покупаешь один раз — после этого бесплатно меняешь номер на кузове.',price:1200,icon:'🔢'},
+    {id:'livery_cyber',cat:'Наклейки и ливреи',name:'Cyber Circuit',desc:'Киберспортивная графика и неоновые линии.',price:950,icon:'💠'},
+    {id:'livery_retro',cat:'Наклейки и ливреи',name:'Retro Racing',desc:'Винтажные гоночные полосы и классические цвета.',price:800,icon:'🏁'},
+    {id:'livery_stealth',cat:'Наклейки и ливреи',name:'Stealth Carbon',desc:'Тёмный карбон и минималистичные акценты.',price:1050,icon:'⬛'},
+    {id:'livery_sakura',cat:'Наклейки и ливреи',name:'Sakura Drift',desc:'Розовая японская дрифт-ливерея.',price:900,icon:'🌸'},
+    {id:'livery_arctic',cat:'Наклейки и ливреи',name:'Arctic Storm',desc:'Ледяная графика в синих и белых оттенках.',price:900,icon:'❄️'},
+    {id:'livery_inferno',cat:'Наклейки и ливреи',name:'Inferno Flames',desc:'Огненные гоночные элементы.',price:1000,icon:'🔥'},
+    {id:'livery_military',cat:'Наклейки и ливреи',name:'Urban Camo',desc:'Камуфляжная городская раскраска.',price:850,icon:'🪖'},
+    {id:'livery_royal',cat:'Наклейки и ливреи',name:'Royal Gold',desc:'Золотые премиальные акценты.',price:1400,icon:'👑'},
+    {id:'livery_sponsor',cat:'Наклейки и ливреи',name:'Pro Sponsor Pack',desc:'Пакет наклеек профессиональной гоночной команды.',price:1250,icon:'🏆'}
   ];
   const packs = {
     starter:['😀','😎','🔥','🏁','❤️','👍'],
@@ -60,7 +70,7 @@
   const panel=(id,title,body)=>{root.innerHTML='<div class="af-panel" id="'+id+'"><div class="glass af-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px"><h2 class="font-racing" style="margin:0">'+title+'</h2><button class="btn" data-close>✕</button></div>'+body+'</div></div>';root.querySelector('[data-close]').onclick=()=>root.innerHTML='';};
   const api=()=>window.ApexBackend||null;
   const shop=()=>{
-    const cats=['Все','Двигатели','Турбонаддув','Аэродинамика','Паки эмодзи'];
+    const cats=['Все','Двигатели','Турбонаддув','Аэродинамика','Паки эмодзи','Наклейки и ливреи'];
     panel('af-shop','МАГАЗИН APEX RACING','<p style="color:#aab6c8;font-size:13px">Улучшения и косметика. Покупки будут зачисляться на аккаунт после проверки сервером.</p><div id="af-cats" style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0"></div><div id="af-products" class="af-grid"></div><p style="font-size:11px;color:#94a3b8;margin-top:14px">Покупки пока отключены: сервер магазина ещё не подключён. Локально монеты и предметы не выдаются.</p>');
     const catsEl=root.querySelector('#af-cats'), products=root.querySelector('#af-products');
     let active='Все';
