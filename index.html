@@ -331,6 +331,15 @@
             <option value="neon">Night Runner</option>
             <option value="shark">Shark Attack</option>
             <option value="skull">Skull Racing</option>
+            <option value="cyber">Cyber Circuit</option>
+            <option value="retro">Retro Racing</option>
+            <option value="stealth">Stealth Carbon</option>
+            <option value="sakura">Sakura Drift</option>
+            <option value="arctic">Arctic Storm</option>
+            <option value="inferno">Inferno Flames</option>
+            <option value="military">Urban Camo</option>
+            <option value="royal">Royal Gold</option>
+            <option value="sponsor">Pro Sponsor Pack</option>
           </select>
         </div>
       </div>
@@ -1044,7 +1053,7 @@ function buildCarMesh(carDef, cfg) {
       apex: 'APEX RACING', turbo: 'TURBO DRIFT', rally: 'RALLY TEAM',
       lightning: 'VOLT', flames: 'BURNOUT', carbon: 'CARBON',
       number: 'RACE ' + (cfg.raceNumber || '0'), warning: 'CAUTION', checkered: 'CHECKER',
-      neon: 'NIGHT RUN', shark: 'SHARK', skull: 'SKULL RACING'
+      neon: 'NIGHT RUN', shark: 'SHARK', skull: 'SKULL RACING', cyber: 'CYBER CIRCUIT', retro: 'RETRO RACING', stealth: 'STEALTH', sakura: 'SAKURA DRIFT', arctic: 'ARCTIC STORM', inferno: 'INFERNO', military: 'URBAN CAMO', royal: 'ROYAL GOLD', sponsor: 'PRO SERIES'
     };
     const label = stickerLabels[cfg.decal] || 'RACING';
     const stickerCanvas = document.createElement('canvas');
@@ -1056,7 +1065,7 @@ function buildCarMesh(carDef, cfg) {
       flames: ['#fdba74','#b91c1c'], carbon: ['#e5e7eb','#374151'],
       number: ['#ffffff','#111827'], warning: ['#fef08a','#991b1b'],
       checkered: ['#ffffff','#111827'], neon: ['#67e8f9','#164e63'],
-      shark: ['#bae6fd','#0f172a'], skull: ['#f8fafc','#7f1d1d']
+      shark: ['#bae6fd','#0f172a'], skull: ['#f8fafc','#7f1d1d'], cyber: ['#67e8f9','#312e81'], retro: ['#fef3c7','#9a3412'], stealth: ['#cbd5e1','#111827'], sakura: ['#fbcfe8','#831843'], arctic: ['#e0f2fe','#075985'], inferno: ['#fed7aa','#7f1d1d'], military: ['#d9f99d','#365314'], royal: ['#fde68a','#713f12'], sponsor: ['#ffffff','#1d4ed8']
     };
     const palette = palettes[cfg.decal] || ['#ffffff','#111827'];
     ctx.fillStyle = palette[1]; ctx.fillRect(0,0,512,128);
