@@ -318,8 +318,10 @@
           <input type="text" id="g-racenum" inputmode="numeric" maxlength="3" placeholder="0" oninput="Garage.setRaceNumber(this.value)" />
         </div>
         <div>
-          <label class="field-label">Цвет точки на мини-карте</label>
-          <input id="g-map-color" type="color" value="#ef4444" oninput="Garage.setProp('mapMarkerColor',this.value)" style="height:42px;padding:4px" />
+          <div id="g-admin-map-color" style="display:none">
+            <label class="field-label">Цвет точки администратора</label>
+            <input id="g-map-color" type="color" value="#22c55e" oninput="Garage.setProp('mapMarkerColor',this.value)" style="height:42px;padding:4px" />
+          </div>
           <label class="field-label">Наклейки / Ливрея</label>
           <select id="g-decal" onchange="Garage.setProp('decal', this.value)">
             <option value="none">Без наклеек</option>
@@ -1808,7 +1810,10 @@ function drawMinimap() {
   ctx.fillStyle='#fff'; ctx.fillText('F',fx,fy); ctx.restore();
   // Соперники для текущего игрока всегда жёлтые; его собственный маркер — выбранного им цвета.
   aiCars.forEach((a,idx)=>marker(a.pos.x,a.pos.z,a.number||idx+2,'#facc15',5));
-  marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',Save.mapMarkerColor||'#ef4444',7);
+  const session = window.ApexSessionData;
+  const isAdmin = !!(session && session.verified === true && session.role === 'admin');
+  const selfMarkerColor = isAdmin ? (Save.mapMarkerColor || '#22c55e') : '#ef4444';
+  marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',selfMarkerColor,7);
 }
 function updateHUD() {
   if (!playerCar || !Save.showHud) return;
@@ -1919,6 +1924,11 @@ const Garage = {
     Mode = 'garage'; worldGroup.visible = false; garageGroup.visible = true; applyWeather('clear');
     createPlayerEntity(); playerCar.pos.set(0, 0, 0);
     playerCar.mesh.root.position.set(0, 0, 0); playerCar.mesh.root.rotation.y = 0;
+    const session = window.ApexSessionData;
+    const isAdmin = !!(session && session.verified === true && session.role === 'admin');
+    const adminColorControl = document.getElementById('g-admin-map-color');
+    if (adminColorControl) adminColorControl.style.display = isAdmin ? 'block' : 'none';
+    if (isAdmin && !Save.mapMarkerColor) Save.mapMarkerColor = '#22c55e';
     this.renderControls(); this.updateStats();
   },
   setPlate(v) {
@@ -1941,6 +1951,10 @@ const Garage = {
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
   setProp(k, v) {
+    if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && window.ApexSessionData.role === 'admin')) {
+      toast('Менять цвет точки может только администратор.');
+      return;
+    }
     if (k === 'decal' && v === 'number' && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal'))) {
       toast('Сначала купи наклейку Race Number в магазине.');
       const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
