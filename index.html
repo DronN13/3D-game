@@ -1850,7 +1850,7 @@ const Garage = {
   },
   setRaceNumber(v) {
     const candidate = String(v || '').replace(/[^0-9]/g, '').slice(0,3);
-    if (candidate === '13') {
+    if (candidate !== '' && Number(candidate) === 13) {
       toast('Номер 13 недоступен. Выбери другой номер.');
       const field = document.getElementById('g-racenum');
       if (field) field.value = Save.raceNumber || '0';
