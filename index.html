@@ -560,7 +560,12 @@
 const CARS = [
   { id: 'apex_gt', name: 'Apex GT Coupe', desc: 'Сбалансированное спортивное купе с отличной управляемостью.', length: 4.5, width: 1.92, height: 1.26, wheelBase: 2.68, baseMass: 1320, baseGrip: 1.15, cabinStart: -0.75, cabinEnd: 0.95, roofH: 0.56, hoodH: 0.62, defaultColor: '#e11d48', defaultEngine: 'V8', defaultDrive: 'RWD' },
   { id: 'valkyrie_rs', name: 'Valkyrie RS', desc: 'Агрессивный суперкар с широким кузовом и низкой посадкой.', length: 4.65, width: 2.02, height: 1.16, wheelBase: 2.74, baseMass: 1240, baseGrip: 1.28, cabinStart: -0.85, cabinEnd: 0.85, roofH: 0.48, hoodH: 0.54, defaultColor: '#0ea5e9', defaultEngine: 'V10', defaultDrive: 'AWD' },
-  { id: 'titan_proto', name: 'Titan V12 Proto', desc: 'Трековый гиперкар с экстремальной аэродинамикой.', length: 4.78, width: 2.06, height: 1.10, wheelBase: 2.82, baseMass: 1180, baseGrip: 1.38, cabinStart: -0.9, cabinEnd: 0.75, roofH: 0.44, hoodH: 0.50, defaultColor: '#f59e0b', defaultEngine: 'V12', defaultDrive: 'AWD' }
+  { id: 'titan_proto', name: 'Titan V12 Proto', desc: 'Трековый гиперкар с экстремальной аэродинамикой.', length: 4.78, width: 2.06, height: 1.10, wheelBase: 2.82, baseMass: 1180, baseGrip: 1.38, cabinStart: -0.9, cabinEnd: 0.75, roofH: 0.44, hoodH: 0.50, defaultColor: '#f59e0b', defaultEngine: 'V12', defaultDrive: 'AWD' },
+  { id: 'street_86', name: 'Street 86', desc: 'Лёгкое заднеприводное купе для дрифта.', length: 4.24, width: 1.82, height: 1.28, wheelBase: 2.57, baseMass: 1190, baseGrip: 1.02, cabinStart: -0.72, cabinEnd: 0.90, roofH: 0.58, hoodH: 0.60, defaultColor: '#f8fafc', defaultEngine: 'V6', defaultDrive: 'RWD' },
+  { id: 'muscle_r', name: 'Muscle R', desc: 'Мощный американский маслкар.', length: 4.92, width: 2.00, height: 1.38, wheelBase: 2.91, baseMass: 1660, baseGrip: 1.08, cabinStart: -0.88, cabinEnd: 0.96, roofH: 0.62, hoodH: 0.72, defaultColor: '#2563eb', defaultEngine: 'V8', defaultDrive: 'RWD' },
+  { id: 'rally_x', name: 'Rally X', desc: 'Раллийный хэтчбек с высоким кузовом.', length: 4.18, width: 1.88, height: 1.48, wheelBase: 2.55, baseMass: 1280, baseGrip: 1.20, cabinStart: -0.68, cabinEnd: 0.88, roofH: 0.68, hoodH: 0.58, defaultColor: '#22c55e', defaultEngine: 'V6', defaultDrive: 'AWD' },
+  { id: 'euro_gt', name: 'Euro GT', desc: 'Гран-туризмо для быстрых трасс.', length: 4.82, width: 1.98, height: 1.30, wheelBase: 2.88, baseMass: 1510, baseGrip: 1.24, cabinStart: -0.92, cabinEnd: 0.86, roofH: 0.55, hoodH: 0.66, defaultColor: '#7c3aed', defaultEngine: 'V10', defaultDrive: 'AWD' },
+  { id: 'track_monster', name: 'Track Monster', desc: 'Широкий трековый автомобиль с большим прижимом.', length: 4.70, width: 2.12, height: 1.12, wheelBase: 2.80, baseMass: 1160, baseGrip: 1.42, cabinStart: -0.86, cabinEnd: 0.80, roofH: 0.46, hoodH: 0.52, defaultColor: '#f97316', defaultEngine: 'V12', defaultDrive: 'AWD' }
 ];
 const ENGINES = {
   V2:  { name: 'V2 Eco',   hp: 190, torque: 210, maxSpeed: 205, mass: 75,  accel: 12.5, pitchBase: 55,  pitchMul: 140, wave: 'triangle', fuel: 'Низкий' },
@@ -587,6 +592,7 @@ const TRACKS = [
 
 const DEFAULT_SAVE = {
   carId: 'apex_gt', trackId: 'nurburgring', engine: 'V8', spoiler: 'medium',
+  customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
   bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'sport',
   frontBumper: 'sport', rearBumper: 'diffuser', exhaust: 'dual', tint: 'medium',
   drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', decal: 'stripes',
@@ -912,6 +918,7 @@ function applyWeather(w) {
 }
 
 function buildCarMesh(carDef, cfg) {
+  carDef = { ...carDef, width: carDef.width * (cfg.customWidth || 1), length: carDef.length * (cfg.customLength || 1), roofH: carDef.roofH * (cfg.customRoof || 1), height: carDef.height * (cfg.customHeight || 1) };
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
@@ -1001,7 +1008,7 @@ function buildCarMesh(carDef, cfg) {
   const rearPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.16), plateMat);
   rearPlate.position.set(0, -0.02, -L * 0.486); rearPlate.rotation.y = Math.PI; bodyGroup.add(rearPlate);
   // Race number decals on doors & hood
-  if (cfg.raceNumber) {
+  if (cfg.raceNumber && cfg.numberDecalOwned) {
     const numMat = new THREE.MeshBasicMaterial({ map: createNumberTexture(cfg.raceNumber), transparent: true });
     const hoodNum = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), numMat);
     hoodNum.rotation.x = -Math.PI/2 + 0.1; hoodNum.position.set(0, 0.38, L * 0.25); bodyGroup.add(hoodNum);
@@ -1021,7 +1028,7 @@ function buildCarMesh(carDef, cfg) {
       const sr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, cabLen * 0.86), stMat);
       sr.position.set(x, 0.345 + carDef.roofH * 0.88, -0.18); bodyGroup.add(sr);
     }
-  } else if (cfg.decal !== 'none') {
+  } else if (cfg.decal !== 'none' && (cfg.decal !== 'number' || cfg.numberDecalOwned)) {
     const stickerLabels = {
       apex: 'APEX RACING', turbo: 'TURBO DRIFT', rally: 'RALLY TEAM',
       lightning: 'VOLT', flames: 'BURNOUT', carbon: 'CARBON',
@@ -1346,7 +1353,7 @@ let lastTime = 0, gYaw = 0.7, gPitch = 0.25, gDist = 7.4, gDragging = false, gLa
 function createPlayerEntity() {
   if (playerCar && playerCar.mesh) scene.remove(playerCar.mesh.root);
   const carDef = getCarDef();
-  const mesh = buildCarMesh(carDef, Save);
+  const mesh = buildCarMesh(carDef, { ...Save, numberDecalOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal')) });
   scene.add(mesh.root);
   playerCar = { mesh, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, boost: 1.0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
 }
