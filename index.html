@@ -293,6 +293,7 @@
       <button class="btn" data-gtab="aero" onclick="UI.setGarageTab('aero', this)">Спойлер</button>
       <button class="btn" data-gtab="style" onclick="UI.setGarageTab('style', this)">Внешний вид</button>
       <button class="btn" data-gtab="chassis" onclick="UI.setGarageTab('chassis', this)">Подвеска/Привод</button>
+      <button class="btn" data-gtab="editor" onclick="UI.setGarageTab('editor', this)">3D редактор</button>
     </div>
 
     <div id="gtab-engine">
@@ -401,6 +402,16 @@
       <input type="range" id="g-stiff" min="0.5" max="1.8" step="0.1" oninput="Garage.setProp('suspStiff', parseFloat(this.value))" />
     </div>
 
+    <div id="gtab-editor" class="hidden">
+      <div style="font-weight:800;color:#f97316;margin-bottom:8px">ФОРМА КУЗОВА — 3D РЕДАКТОР</div>
+      <p style="font-size:12px;color:#aab6c8">Меняй пропорции кузова и кабины. Изменения сразу отображаются на 3D-модели.</p>
+      <label class="field-label">Ширина кузова</label><input id="g-custom-width" type="range" min="0.85" max="1.20" step="0.01" oninput="Garage.setProp('customWidth',parseFloat(this.value))" />
+      <label class="field-label">Длина кузова</label><input id="g-custom-length" type="range" min="0.88" max="1.18" step="0.01" oninput="Garage.setProp('customLength',parseFloat(this.value))" />
+      <label class="field-label">Высота крыши</label><input id="g-custom-roof" type="range" min="0.75" max="1.25" step="0.01" oninput="Garage.setProp('customRoof',parseFloat(this.value))" />
+      <label class="field-label">Общая высота кузова</label><input id="g-custom-height" type="range" min="0.85" max="1.20" step="0.01" oninput="Garage.setProp('customHeight',parseFloat(this.value))" />
+      <div class="grid-2" style="margin-top:10px"><button class="btn" onclick="Garage.resetShape()">Сбросить форму</button><button class="btn" onclick="Garage.exportBuild()">Экспорт конфигурации</button></div>
+      <p style="font-size:11px;color:#94a3b8">Первый этап редактора: параметрическая настройка формы. Свободное редактирование вершин и импорт произвольных 3D-моделей пока не реализованы.</p>
+    </div>
     <div style="margin-top:16px; border-top:1px solid rgba(255,255,255,0.12); padding-top:12px;">
       <div class="stat-row"><div class="stat-label"><span>Мощность</span><span id="st-hp">—</span></div><div class="stat-bar"><div id="bar-hp" class="stat-fill"></div></div></div>
       <div class="stat-row"><div class="stat-label"><span>Макс. скорость</span><span id="st-spd">—</span></div><div class="stat-bar"><div id="bar-spd" class="stat-fill"></div></div></div>
