@@ -1048,7 +1048,7 @@ function buildCarMesh(carDef, cfg) {
       const sr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, cabLen * 0.86), stMat);
       sr.position.set(x, 0.345 + carDef.roofH * 0.88, -0.18); bodyGroup.add(sr);
     }
-  } else if (cfg.decal !== 'none' && (cfg.decal !== 'number' || cfg.numberDecalOwned)) {
+  } else if (cfg.decal !== 'none' && (cfg.decal === 'number' ? cfg.numberDecalOwned : (!['cyber','retro','stealth','sakura','arctic','inferno','military','royal','sponsor'].includes(cfg.decal) || cfg.paidLiveryOwned))) {
     const stickerLabels = {
       apex: 'APEX RACING', turbo: 'TURBO DRIFT', rally: 'RALLY TEAM',
       lightning: 'VOLT', flames: 'BURNOUT', carbon: 'CARBON',
@@ -1373,7 +1373,7 @@ let lastTime = 0, gYaw = 0.7, gPitch = 0.25, gDist = 7.4, gDragging = false, gLa
 function createPlayerEntity() {
   if (playerCar && playerCar.mesh) scene.remove(playerCar.mesh.root);
   const carDef = getCarDef();
-  const mesh = buildCarMesh(carDef, { ...Save, numberDecalOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal')) });
+  const mesh = buildCarMesh(carDef, { ...Save, numberDecalOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal')), paidLiveryOwned: !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + Save.decal)) });
   scene.add(mesh.root);
   playerCar = { mesh, pos: new THREE.Vector3(), yaw: 0, vel: new THREE.Vector3(), speed: 0, steer: 0, wheelSpin: 0, pitch: 0, roll: 0, boost: 1.0, gear: 1, rpm: 0.15, lap: 1, totalProgress: 0, lastT: 0 };
 }
@@ -1890,6 +1890,12 @@ const Garage = {
   setProp(k, v) {
     if (k === 'decal' && v === 'number' && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal'))) {
       toast('Сначала купи наклейку Race Number в магазине.');
+      const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
+      return;
+    }
+    const paidLiveries = ['cyber','retro','stealth','sakura','arctic','inferno','military','royal','sponsor'];
+    if (k === 'decal' && paidLiveries.includes(v) && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('livery_' + v))) {
+      toast('Сначала купи этот набор оформления в магазине.');
       const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
       return;
     }
