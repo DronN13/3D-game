@@ -141,6 +141,18 @@
     background: rgba(15,23,42,0.92); border: 1px solid rgba(239,68,68,0.55);
     pointer-events: none; transition: opacity .25s;
   }
+
+  #account-screen {
+    position: fixed; inset: 0; z-index: 120; display: flex; align-items: center; justify-content: center;
+    padding: 20px; background: radial-gradient(circle at 50% 20%, rgba(30,58,90,.72), rgba(2,6,23,.97) 65%);
+  }
+  #account-screen.hidden { display: none; }
+  .account-card { width: min(440px, 100%); padding: 28px; border-radius: 20px; }
+  .account-card input { text-transform: none; letter-spacing: normal; font-weight: 500; }
+  .account-error { min-height: 20px; color: #fca5a5; font-size: 12px; margin-top: 10px; }
+  .account-switch { border: 0; background: transparent; color: #93c5fd; cursor: pointer; font: inherit; padding: 8px; }
+  #account-chip { position: fixed; z-index: 40; top: 14px; right: 16px; display: none; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(15,23,42,.86); border: 1px solid rgba(255,255,255,.14); font-size: 12px; }
+  #account-chip button { border: 0; background: transparent; color: #fca5a5; cursor: pointer; font: inherit; }
 </style>
 </head>
 <body>
@@ -156,6 +168,23 @@
   <div id="sl-2" class="light-bulb"></div>
   <div id="sl-3" class="light-bulb"></div>
 </div>
+
+<div id="account-screen">
+  <div class="glass account-card">
+    <div class="font-racing" style="font-size:11px;letter-spacing:.25em;color:#f97316;font-weight:800;">APEX RACING 3D</div>
+    <h2 id="account-title" class="font-racing" style="margin:8px 0 4px;">СОЗДАТЬ АККАУНТ</h2>
+    <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Придумай никнейм и пароль. Аккаунт сохранится в этом браузере.</p>
+    <label class="field-label" for="account-nickname">Никнейм</label>
+    <input id="account-nickname" type="text" maxlength="20" autocomplete="username" placeholder="Например, Racer_01">
+    <label class="field-label" for="account-password">Пароль</label>
+    <input id="account-password" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 6 символов">
+    <div id="account-error" class="account-error"></div>
+    <button id="account-submit" class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="Auth.submit()">ЗАРЕГИСТРИРОВАТЬСЯ</button>
+    <button id="account-switch" class="account-switch" style="width:100%;" onclick="Auth.toggleMode()">Уже есть аккаунт? Войти</button>
+    <div style="font-size:10px;line-height:1.5;color:rgba(255,255,255,.45);margin-top:8px;">Локальный аккаунт: данные хранятся в этом браузере и не синхронизируются между устройствами.</div>
+  </div>
+</div>
+<div id="account-chip"><span id="account-chip-name"></span><button onclick="Auth.logout()">Выйти</button></div>
 
 <div id="main-menu" class="overlay active">
   <div>
@@ -1285,9 +1314,9 @@ function createAIEntities() {
   aiCars.forEach(a => scene.remove(a.mesh.root)); aiCars = [];
   const diffMul = raceCfg.diff === 'hard' ? 1.05 : raceCfg.diff === 'easy' ? 0.78 : 0.92;
   const profiles = [
-    { name: 'Viper AI (Агрессор)',   color: '#0ea5e9', plate: 'VIPER',  style: 'aggressive', baseSpeed: 50, preferredLane: -2.8, steerGain: 4.8, mass: 1.05, weave: 1.8 },
+    { name: 'Viper AI (Агрессор)',   color: '#0ea5e9', plate: 'VIPER',  style: 'aggressive', baseSpeed: 50, preferredLane: -2.8, steerGain: 4.8, mass: 1.05, weave: 0.125 },
     { name: 'Falcon AI (Снайпер)',   color: '#facc15', plate: 'FALCON', style: 'smooth',     baseSpeed: 48, preferredLane:  0.0, steerGain: 6.2, mass: 0.95, weave: 0.4 },
-    { name: 'Kronos AI (Дрифтер)',   color: '#22c55e', plate: 'KRONOS', style: 'drifter',    baseSpeed: 47, preferredLane:  3.0, steerGain: 3.9, mass: 1.15, weave: 2.6 }
+    { name: 'Kronos AI (Дрифтер)',   color: '#22c55e', plate: 'KRONOS', style: 'drifter',    baseSpeed: 47, preferredLane:  3.0, steerGain: 3.9, mass: 1.15, weave: 0.65 }
   ];
   for (let i = 0; i < profiles.length; i++) {
     const prof = profiles[i];
@@ -1306,7 +1335,7 @@ function createAIEntities() {
       steerGain: prof.steerGain, mass: prof.mass, weave: prof.weave,
       targetSpeed: prof.baseSpeed * diffMul,
       lap: 1, totalProgress: 0, lastT: startIdx / activeTrack.samples.length,
-      stunTimer: 0, weavePhase: Math.random() * Math.PI * 2
+      stunTimer: 0, trackIndex: startIdx, weavePhase: Math.random() * Math.PI * 2
     });
     mesh.root.position.copy(p); mesh.root.rotation.y = yaw;
   }
@@ -1484,43 +1513,72 @@ function updatePlayerPhysics(dt) {
 }
 function updateAI(dt) {
   if (!activeTrack || Mode !== 'racing') return;
+  const samples = activeTrack.samples;
+  const count = samples.length;
   const nowSec = performance.now() * 0.001;
+  const wrap = n => (n % count + count) % count;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // Search near the bot's previous position on the racing line. A global nearest-point
+  // search can snap to another section of a hairpin or a nearby crossing.
+  function findLocalTrackIndex(pos, previous) {
+    let best = wrap(previous || 0), bestScore = Infinity;
+    const back = 10, ahead = 115;
+    for (let off = -back; off <= ahead; off++) {
+      const idx = wrap(previous + off);
+      const p = samples[idx].p;
+      const dx = pos.x - p.x, dz = pos.z - p.z;
+      const distanceSq = dx * dx + dz * dz;
+      const progressPenalty = off < -2 ? 7 + Math.abs(off) * 0.7 : 0;
+      const score = distanceSq + progressPenalty;
+      if (score < bestScore) { bestScore = score; best = idx; }
+    }
+    return { idx: best, sample: samples[best], distSq: bestScore };
+  }
+
   for (let i = 0; i < aiCars.length; i++) {
     const ai = aiCars[i];
-    const cl = findClosestSample(ai.pos);
-    const curT = cl.sample.t;
+    const cl = findLocalTrackIndex(ai.pos, ai.trackIndex);
+    ai.trackIndex = cl.idx;
+    const curT = cl.idx / count;
     if (ai.lastT > 0.85 && curT < 0.15) ai.lap++;
     ai.lastT = curT;
     ai.t = curT;
     ai.totalProgress = (ai.lap - 1) + curT;
 
-    // Look ahead point on the track
-    const lookT = (curT + (ai.style === 'smooth' ? 0.042 : 0.032)) % 1;
-    const lp = activeTrack.curve.getPointAt(lookT);
-    const ltan = activeTrack.curve.getTangentAt(lookT).normalize();
-    const lright = new THREE.Vector3().crossVectors(ltan, new THREE.Vector3(0, 1, 0)).normalize();
+    const fwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
+    const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const speedNow = Math.max(0, ai.vel.dot(fwd));
+    const lookAhead = Math.round(clamp(9 + speedNow * 0.48, 10, 27));
+    const targetSample = samples[wrap(cl.idx + lookAhead)];
+    const nearSample = samples[wrap(cl.idx + Math.max(2, Math.round(lookAhead * 0.45)))];
+    const farSample = samples[wrap(cl.idx + Math.min(count - 1, lookAhead + 12))];
 
-    // Personality-based lane choice
-    let targetLane = ai.preferredLane + Math.sin(nowSec * 0.9 + ai.weavePhase) * ai.weave;
-    if (ai.style === 'aggressive' && playerCar) {
-      const distToPlayer = ai.pos.distanceTo(playerCar.pos);
-      if (distToPlayer < 18) {
-        const pRel = playerCar.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
-        targetLane += Math.sign(pRel - targetLane) * 1.4;
+    // Read the bend from the track itself, then slow down before entering it.
+    const bendDot = clamp(nearSample.tan.dot(farSample.tan), -1, 1);
+    const bendAngle = Math.acos(bendDot);
+    const cornerFactor = clamp(1 - bendAngle * 0.62, 0.58, 1);
+    let targetLane = ai.preferredLane + Math.sin(nowSec * 0.55 + ai.weavePhase) * ai.weave;
+    const currentLateral = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
+    const safeEdge = activeTrack.width * 0.5 - 1.15;
+    targetLane = clamp(targetLane, -safeEdge, safeEdge);
+
+    // Avoid the player and other cars when they are directly ahead.
+    const targetObstacles = [playerCar, ...aiCars.filter(other => other !== ai)];
+    for (const obstacle of targetObstacles) {
+      if (!obstacle || !obstacle.pos) continue;
+      const rel = obstacle.pos.clone().sub(ai.pos);
+      const forwardGap = rel.dot(fwd);
+      const sideGap = rel.dot(rgt);
+      if (forwardGap > 0.5 && forwardGap < 13 && Math.abs(sideGap) < 3.2) {
+        const preferredAvoid = sideGap >= 0 ? -1 : 1;
+        targetLane += preferredAvoid * (3.4 - Math.abs(sideGap)) * (1 - forwardGap / 17);
       }
     }
-    // Stay safely away from guardrails and pull back to center if near the edge
-    const curLat = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
-    if (Math.abs(curLat) > activeTrack.width * 0.30) {
-      targetLane = Math.sign(curLat) * activeTrack.width * 0.12;
-    }
-    targetLane = Math.max(-(activeTrack.width * 0.28), Math.min(activeTrack.width * 0.28, targetLane));
-    const targetPt = lp.clone().addScaledVector(lright, targetLane);
-
-    // Steering toward target point (reduced while stunned/knocked off course)
-    const toTargetX = targetPt.x - ai.pos.x;
-    const toTargetZ = targetPt.z - ai.pos.z;
-    const desiredYaw = Math.atan2(toTargetX, toTargetZ);
+    targetLane = clamp(targetLane, -safeEdge, safeEdge);
+    const targetPoint = targetSample.p.clone().addScaledVector(targetSample.right, targetLane);
+    const toTarget = targetPoint.sub(ai.pos);
+    const desiredYaw = Math.atan2(toTarget.x, toTarget.z);
     let diffYaw = desiredYaw - ai.yaw;
     while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
     while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
@@ -1528,68 +1586,56 @@ function updateAI(dt) {
     if (ai.stunTimer > 0) {
       ai.stunTimer -= dt;
       ai.yaw += ai.angVel * dt;
-      ai.angVel *= Math.max(0, 1 - 3.2 * dt);
+      ai.angVel *= Math.max(0, 1 - 4.0 * dt);
     } else {
-      ai.yaw += diffYaw * Math.min(1, ai.steerGain * dt);
-      ai.angVel *= Math.max(0, 1 - 6.0 * dt);
+      const steeringRate = ai.style === 'smooth' ? 7.5 : 6.2;
+      ai.yaw += clamp(diffYaw, -1.15, 1.15) * Math.min(1, steeringRate * dt);
+      ai.angVel *= Math.max(0, 1 - 7.0 * dt);
     }
 
-    // Acceleration / grip physics
-    const fwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
-    const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
-    let fwdSpd = ai.vel.dot(fwd);
-    let latSpd = ai.vel.dot(rgt);
-
-    // Smarter braking on tight turns so bots don't slide into barriers
-    const throttle = ai.stunTimer > 0 ? 0.6 : (Math.abs(diffYaw) > 0.55 ? 0.52 : Math.abs(diffYaw) > 0.28 ? 0.8 : 1.0);
-    const accel = (ai.style === 'aggressive' ? 21 : 18) * throttle;
-    fwdSpd = Math.max(fwdSpd, 10) + accel * dt;
-    const maxSpd = ai.targetSpeed * (ai.style === 'drifter' && Math.abs(diffYaw) > 0.25 ? 0.94 : 1.0);
-    if (fwdSpd > maxSpd) fwdSpd += (maxSpd - fwdSpd) * Math.min(1, dt * 3);
-    fwdSpd *= Math.max(0, 1 - 0.12 * dt);
-
-    const grip = ai.style === 'drifter' ? 2.4 : ai.style === 'smooth' ? 5.8 : 4.2;
-    latSpd *= Math.max(0, 1 - grip * dt);
-
-    ai.vel.copy(fwd).multiplyScalar(fwdSpd).addScaledVector(rgt, latSpd);
+    const newFwd = new THREE.Vector3(Math.sin(ai.yaw), 0, Math.cos(ai.yaw));
+    const newRight = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
+    let forwardSpeed = ai.vel.dot(newFwd);
+    let lateralSpeed = ai.vel.dot(newRight);
+    const baseAccel = ai.style === 'aggressive' ? 22 : 20;
+    const desiredSpeed = ai.targetSpeed * cornerFactor * (ai.stunTimer > 0 ? 0.55 : 1);
+    const speedError = desiredSpeed - Math.max(0, forwardSpeed);
+    forwardSpeed += clamp(speedError, -34, baseAccel) * dt;
+    forwardSpeed = clamp(forwardSpeed, -3, desiredSpeed + 1.5);
+    const grip = ai.style === 'drifter' ? 4.2 : ai.style === 'smooth' ? 7.2 : 5.8;
+    lateralSpeed *= Math.max(0, 1 - grip * dt);
+    ai.vel.copy(newFwd).multiplyScalar(forwardSpeed).addScaledVector(newRight, lateralSpeed);
     ai.pos.addScaledVector(ai.vel, dt);
-    ai.speed = fwdSpd;
+    ai.speed = forwardSpeed;
 
-    // Track barrier collision
-    const rel = ai.pos.clone().sub(cl.sample.p);
-    const latOff = rel.dot(cl.sample.right);
-    const maxLat = activeTrack.width * 0.5 + 0.2;
-    if (Math.abs(latOff) > maxLat) {
-      ai.pos.addScaledVector(cl.sample.right, -Math.sign(latOff) * (Math.abs(latOff) - maxLat));
-      ai.vel.multiplyScalar(0.68);
-      ai.angVel *= 0.5;
+    // Keep cars on the asphalt, but do not teleport them sideways at the barrier.
+    const trackOffset = ai.pos.clone().sub(cl.sample.p).dot(cl.sample.right);
+    const maxLateral = activeTrack.width * 0.5 - 0.35;
+    if (Math.abs(trackOffset) > maxLateral) {
+      const correction = Math.sign(trackOffset) * (Math.abs(trackOffset) - maxLateral);
+      ai.pos.addScaledVector(cl.sample.right, -correction);
+      ai.vel.multiplyScalar(0.78);
+      ai.yaw += (Math.sign(trackOffset) > 0 ? -1 : 1) * Math.min(0.22, Math.abs(correction) * 0.035);
     }
     ai.pos.y += (cl.sample.p.y - ai.pos.y) * Math.min(1, dt * 14);
-
     ai.mesh.root.position.copy(ai.pos);
     ai.mesh.root.rotation.y = ai.yaw;
-    ai.mesh.wheels.forEach(w => w.spinGroup.rotation.x += fwdSpd * dt * 2.5);
+    ai.mesh.wheels.forEach(w => w.spinGroup.rotation.x += forwardSpeed * dt * 2.5);
   }
 
-  // AI-to-AI collisions
+  // Gentle collision separation prevents AI cars from becoming locked together.
   for (let i = 0; i < aiCars.length; i++) {
     for (let j = i + 1; j < aiCars.length; j++) {
       const a = aiCars[i], b = aiCars[j];
       const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z;
-      const minD = 2.6;
-      if (dx*dx + dz*dz < minD*minD) {
-        const dist = Math.sqrt(dx*dx + dz*dz) || 0.001;
+      const minD = 2.9, distSq = dx * dx + dz * dz;
+      if (distSq < minD * minD) {
+        const dist = Math.sqrt(distSq) || 0.001;
         const nx = dx / dist, nz = dz / dist;
-        const ov = (minD - dist) * 0.5;
-        a.pos.x += nx * ov; a.pos.z += nz * ov;
-        b.pos.x -= nx * ov; b.pos.z -= nz * ov;
-        const rvx = a.vel.x - b.vel.x, rvz = a.vel.z - b.vel.z;
-        const rn = rvx * nx + rvz * nz;
-        if (rn < 0) {
-          const imp = -1.1 * rn * 0.5;
-          a.vel.x += nx * imp; a.vel.z += nz * imp;
-          b.vel.x -= nx * imp; b.vel.z -= nz * imp;
-        }
+        const overlap = (minD - dist) * 0.5;
+        a.pos.x += nx * overlap; a.pos.z += nz * overlap;
+        b.pos.x -= nx * overlap; b.pos.z -= nz * overlap;
+        a.vel.multiplyScalar(0.96); b.vel.multiplyScalar(0.96);
       }
     }
   }
@@ -1830,6 +1876,7 @@ const UI = {
     if (el) { el.classList.remove('hidden'); el.classList.add('active'); }
   },
   showMainMenu() {
+    if (!Auth.isLoggedIn()) { Auth.show(); return; }
     Game.clearTimers();
     this.showOverlay('main-menu');
     Mode = 'menu'; Sound.updateEngine(0, false, 0);
@@ -1909,8 +1956,86 @@ window.addEventListener('mousemove', e => {
 canvas.addEventListener('wheel', e => { if (Mode === 'garage') gDist = Math.max(4.5, Math.min(12.5, gDist + e.deltaY * 0.005)); }, { passive: true });
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyGraphicsQuality(); });
 
+const Auth = {
+  storageKey: 'apex_racing_local_account_v1',
+  mode: 'register',
+  account: null,
+  async hashPassword(password, saltHex) {
+    if (!window.crypto || !crypto.subtle) throw new Error('Для безопасного сохранения пароля нужен HTTPS-браузер.');
+    const enc = new TextEncoder();
+    const salt = saltHex ? Uint8Array.from(saltHex.match(/.{1,2}/g).map(x => parseInt(x,16))) : crypto.getRandomValues(new Uint8Array(16));
+    const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 180000, hash: 'SHA-256' }, key, 256);
+    return { hash: Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2,'0')).join(''), salt: Array.from(salt, b => b.toString(16).padStart(2,'0')).join('') };
+  },
+  readAccount() {
+    try { return JSON.parse(localStorage.getItem(this.storageKey) || 'null'); } catch (_) { return null; }
+  },
+  show() {
+    const saved = this.readAccount();
+    this.mode = saved ? 'login' : 'register';
+    document.getElementById('account-screen').classList.remove('hidden');
+    document.getElementById('account-nickname').value = saved ? saved.nickname : '';
+    document.getElementById('account-password').value = '';
+    this.render();
+  },
+  render() {
+    const login = this.mode === 'login';
+    document.getElementById('account-title').textContent = login ? 'С ВОЗВРАЩЕНИЕМ' : 'СОЗДАТЬ АККАУНТ';
+    document.getElementById('account-subtitle').textContent = login ? 'Введи пароль от сохранённого на этом компьютере аккаунта.' : 'Придумай никнейм и пароль. Аккаунт сохранится в этом браузере.';
+    document.getElementById('account-submit').textContent = login ? 'ВОЙТИ В ИГРУ' : 'ЗАРЕГИСТРИРОВАТЬСЯ';
+    document.getElementById('account-switch').textContent = login ? 'Создать новый локальный аккаунт' : 'Уже есть аккаунт? Войти';
+    document.getElementById('account-password').autocomplete = login ? 'current-password' : 'new-password';
+    document.getElementById('account-error').textContent = '';
+  },
+  toggleMode() {
+    const saved = this.readAccount();
+    if (this.mode === 'login' && saved) {
+      document.getElementById('account-error').textContent = 'На этом браузере уже сохранён аккаунт. Для нового аккаунта сначала выйди из него.';
+      return;
+    }
+    this.mode = this.mode === 'login' ? 'register' : 'login';
+    this.render();
+  },
+  async submit() {
+    const nickname = document.getElementById('account-nickname').value.trim();
+    const password = document.getElementById('account-password').value;
+    const error = document.getElementById('account-error');
+    if (!/^[\p{L}\p{N}_ -]{3,20}$/u.test(nickname)) { error.textContent = 'Никнейм: от 3 до 20 символов, без спецсимволов.'; return; }
+    if (password.length < 6) { error.textContent = 'Пароль должен содержать минимум 6 символов.'; return; }
+    const saved = this.readAccount();
+    try {
+      if (this.mode === 'register') {
+        if (saved) { error.textContent = 'В этом браузере уже есть аккаунт. Войди в него.'; this.mode = 'login'; this.render(); return; }
+        const derived = await this.hashPassword(password);
+        localStorage.setItem(this.storageKey, JSON.stringify({ nickname, hash: derived.hash, salt: derived.salt, version: 1 }));
+      } else {
+        if (!saved || saved.nickname.toLowerCase() !== nickname.toLowerCase()) { error.textContent = 'Аккаунт с таким никнеймом не найден на этом компьютере.'; return; }
+        const derived = await this.hashPassword(password, saved.salt);
+        if (derived.hash !== saved.hash) { error.textContent = 'Неверный пароль.'; return; }
+      }
+      this.account = { nickname };
+      this.enterGame();
+    } catch (e) {
+      error.textContent = e.message || 'Не удалось сохранить аккаунт в браузере.';
+    }
+  },
+  enterGame() {
+    document.getElementById('account-screen').classList.add('hidden');
+    document.getElementById('account-chip-name').textContent = '👤 ' + this.account.nickname;
+    document.getElementById('account-chip').style.display = 'flex';
+    UI.showMainMenu();
+  },
+  logout() {
+    this.account = null;
+    document.getElementById('account-chip').style.display = 'none';
+    this.show();
+  },
+  isLoggedIn() { return !!this.account; }
+};
+
 applyGraphicsQuality();
-UI.showMainMenu();
+Auth.show();
 lastTime = performance.now();
 animate(lastTime);
 </script>
