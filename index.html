@@ -311,7 +311,7 @@
       <div class="grid-2">
         <div>
           <label class="field-label">Гоночный номер (двери/капот)</label>
-          <input type="text" id="g-racenum" maxlength="3" placeholder="07" oninput="Garage.setRaceNumber(this.value)" />
+          <input type="text" id="g-racenum" inputmode="numeric" maxlength="3" placeholder="0" oninput="Garage.setRaceNumber(this.value)" />
         </div>
         <div>
           <label class="field-label">Наклейки / Ливрея</label>
@@ -467,7 +467,7 @@
       <b>W / ↑</b><span>Газ / движение вперёд</span>
       <b>S / ↓</b><span>Торможение / задний ход</span>
       <b>A / D</b><span>Поворот влево / вправо</span>
-      <b>SPACE</b><span>Ручной тормоз (занос / дрифт)</span>
+      <b>SPACE</b><span>Ручник: блокирует задние колёса для дрифта</span>
       <b>SHIFT</b><span>Нитро / дополнительная мощность</span>
       <b>C</b><span>Переключение камеры (4 режима)</span>
       <b>I</b><span>Открыть / закрыть эмоции</span>
@@ -589,7 +589,7 @@ const DEFAULT_SAVE = {
   carId: 'apex_gt', trackId: 'nurburgring', engine: 'V8', spoiler: 'medium',
   bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'sport',
   frontBumper: 'sport', rearBumper: 'diffuser', exhaust: 'dual', tint: 'medium',
-  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '07', decal: 'stripes',
+  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', decal: 'stripes',
   quality: 'high', weather: 'clear', volume: 0.7, showHud: true, bestTimes: {}
 };
 let Save = loadSave();
@@ -1025,7 +1025,7 @@ function buildCarMesh(carDef, cfg) {
     const stickerLabels = {
       apex: 'APEX RACING', turbo: 'TURBO DRIFT', rally: 'RALLY TEAM',
       lightning: 'VOLT', flames: 'BURNOUT', carbon: 'CARBON',
-      number: 'RACE 07', warning: 'CAUTION', checkered: 'CHECKER',
+      number: 'RACE ' + (cfg.raceNumber || '0'), warning: 'CAUTION', checkered: 'CHECKER',
       neon: 'NIGHT RUN', shark: 'SHARK', skull: 'SKULL RACING'
     };
     const label = stickerLabels[cfg.decal] || 'RACING';
@@ -1420,7 +1420,7 @@ function updatePlayerPhysics(dt) {
   let accelForce = 0;
   if (throttle) accelForce += st.accel * boostMul;
   if (brake) accelForce -= fwdSpeed > 1 ? 26 : 12;
-  if (handbrake) accelForce -= Math.sign(fwdSpeed) * 14;
+  if (handbrake) accelForce -= Math.sign(fwdSpeed) * 7;
   accelForce -= fwdSpeed * Math.abs(fwdSpeed) * 0.0042;
   fwdSpeed += accelForce * dt;
   if (fwdSpeed > maxMs) fwdSpeed = maxMs;
@@ -1428,9 +1428,13 @@ function updatePlayerPhysics(dt) {
   if (!throttle && !brake && Math.abs(fwdSpeed) < 0.25) fwdSpeed = 0;
   const speedFactor = Math.min(1, Math.abs(fwdSpeed) / 10);
   const turnSign = fwdSpeed >= -0.1 ? 1 : -1;
-  const gripFactor = st.grip * rainMul * (handbrake ? 0.35 : 1.0);
-  playerCar.yaw += playerCar.steer * 2.65 * speedFactor * turnSign * (Save.drivetrain === 'FWD' ? 0.94 : 1.06) * dt;
-  latSpeed *= Math.max(0, 1 - gripFactor * 5.2 * dt);
+  // Softer tire response allows controllable slip.
+  const baseGrip = st.grip * rainMul * 0.78;
+  // Handbrake locks the rear axle; front steering remains effective.
+  const gripFactor = baseGrip * (handbrake ? 0.24 : 1.0);
+  const driftYawAssist = handbrake ? 1.42 : (Math.abs(latSpeed) > 2.2 ? 1.12 : 1.0);
+  playerCar.yaw += playerCar.steer * 2.65 * speedFactor * turnSign * (Save.drivetrain === 'FWD' ? 0.94 : 1.06) * driftYawAssist * dt;
+  latSpeed *= Math.max(0, 1 - gripFactor * (handbrake ? 2.1 : 3.65) * dt);
   const newFwd = new THREE.Vector3(Math.sin(playerCar.yaw), 0, Math.cos(playerCar.yaw));
   const newRgt = new THREE.Vector3(newFwd.z, 0, -newFwd.x);
   playerCar.vel.copy(newFwd).multiplyScalar(fwdSpeed).addScaledVector(newRgt, latSpeed);
@@ -1442,7 +1446,10 @@ function updatePlayerPhysics(dt) {
   const maxLat = activeTrack.width * 0.5 + 0.3;
   if (Math.abs(lateralOffset) > maxLat) {
     playerCar.pos.addScaledVector(cl.sample.right, -Math.sign(lateralOffset) * (Math.abs(lateralOffset) - maxLat));
-    playerCar.vel.multiplyScalar(0.84);
+    // Soft track edge: progressively bleed speed instead of a sticky-wall stop.
+    playerCar.vel.multiplyScalar(0.94);
+    const edgeNormalSpeed = playerCar.vel.dot(cl.sample.right);
+    playerCar.vel.addScaledVector(cl.sample.right, -edgeNormalSpeed * 0.42);
     Sound.crash(Math.abs(fwdSpeed) / 60);
   }
   playerCar.pos.y += (cl.sample.p.y - playerCar.pos.y) * Math.min(1, dt * 16);
@@ -1501,7 +1508,7 @@ function updatePlayerPhysics(dt) {
   m.bodyGroup.rotation.x = playerCar.pitch; m.bodyGroup.rotation.z = playerCar.roll;
   m.brakeMat.emissiveIntensity = (brake || handbrake) ? 3.0 : 0.8;
   m.steerWheel.rotation.z = playerCar.steer * 1.4;
-  m.wheels.forEach(w => { w.spinGroup.rotation.x = playerCar.wheelSpin; if (w.front) w.steerPivot.rotation.y = playerCar.steer; });
+  m.wheels.forEach(w => { w.spinGroup.rotation.x = (!w.front && handbrake) ? playerCar.wheelSpin * 0.035 : playerCar.wheelSpin; if (w.front) w.steerPivot.rotation.y = playerCar.steer; });
   const kmh = Math.abs(fwdSpeed * 3.6);
   const newGear = fwdSpeed < -0.5 ? 'R' : kmh < 35 ? 1 : kmh < 78 ? 2 : kmh < 128 ? 3 : kmh < 185 ? 4 : kmh < 250 ? 5 : 6;
   if (newGear !== playerCar.gear && Mode === 'racing') Sound.shift();
@@ -1842,7 +1849,14 @@ const Garage = {
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
   setRaceNumber(v) {
-    Save.raceNumber = (v || '').toUpperCase().slice(0,3); persistSave();
+    const candidate = String(v || '').replace(/[^0-9]/g, '').slice(0,3);
+    if (candidate === '13') {
+      toast('Номер 13 недоступен. Выбери другой номер.');
+      const field = document.getElementById('g-racenum');
+      if (field) field.value = Save.raceNumber || '0';
+      return;
+    }
+    Save.raceNumber = candidate || '0'; persistSave();
     clearTimeout(_plateTimer);
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
@@ -1857,7 +1871,7 @@ const Garage = {
   renderControls() {
     document.getElementById('g-car-name').textContent = getCarDef().name;
     document.getElementById('g-plate').value = Save.plate;
-    document.getElementById('g-racenum').value = Save.raceNumber || '07';
+    document.getElementById('g-racenum').value = Save.raceNumber || '0';
     document.getElementById('g-decal').value = Save.decal || 'none';
     document.getElementById('g-rim-style').value = Save.rimStyle;
     document.getElementById('g-tire-type').value = Save.tireType;
