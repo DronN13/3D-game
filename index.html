@@ -2351,6 +2351,31 @@ window.addEventListener('resize', () => { camera.aspect = window.innerWidth / wi
 const SUPABASE_URL='https://omtzalittmvpgbbwmxds.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_3GgQEPrWBPn4KCJdNlRsKA_oZKtvlyK';
 const apexSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const ApexPrivateAssets={
+ async getSignedUrl(path){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
+  const response=await fetch(SUPABASE_URL+'/functions/v1/apex-private-asset',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+   body:JSON.stringify({action:'download',path})
+  });
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось получить игровой файл.');
+  return result.url;
+ },
+ async loadImage(element,path){const url=await this.getSignedUrl(path);element.src=url;return url;},
+ async upload(path,file){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session)throw new Error('Требуется вход в аккаунт.');
+  const signedResponse=await fetch(SUPABASE_URL+'/functions/v1/apex-private-asset',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+data.session.access_token},
+   body:JSON.stringify({action:'upload',path,content_type:file.type})
+  });
+  const signed=await signedResponse.json();if(!signedResponse.ok)throw new Error(signed.error||'Не удалось подготовить загрузку.');
+  const {error}=await apexSupabase.storage.from('apex-game-files').uploadToSignedUrl(path,signed.token,file,{contentType:file.type});
+  if(error)throw error;return {path,enabled:false};
+ }
+};
+
 const Auth={
  mode:'register',account:null,
  show(){document.getElementById('account-screen').classList.remove('hidden');document.getElementById('account-password').value='';this.render();},
