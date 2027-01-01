@@ -46,7 +46,12 @@
     {id:'livery_inferno',cat:'Наклейки и ливреи',name:'Inferno Flames',desc:'Огненные гоночные элементы.',price:1000,icon:'🔥'},
     {id:'livery_military',cat:'Наклейки и ливреи',name:'Urban Camo',desc:'Камуфляжная городская раскраска.',price:850,icon:'🪖'},
     {id:'livery_royal',cat:'Наклейки и ливреи',name:'Royal Gold',desc:'Золотые премиальные акценты.',price:1400,icon:'👑'},
-    {id:'livery_sponsor',cat:'Наклейки и ливреи',name:'Pro Sponsor Pack',desc:'Пакет наклеек профессиональной гоночной команды.',price:1250,icon:'🏆'}
+    {id:'livery_sponsor',cat:'Наклейки и ливреи',name:'Pro Sponsor Pack',desc:'Пакет наклеек профессиональной гоночной команды.',price:1250,icon:'🏆'},
+    {id:'bg_night_city',cat:'Фоны',name:'Neon Downtown',desc:'Ночной городской фон для меню и гаража.',price:1800,icon:'🌃'},
+    {id:'bg_mountain',cat:'Фоны',name:'Alpine Pass',desc:'Горный серпантин на закате.',price:1600,icon:'🏔️'},
+    {id:'bg_pitlane',cat:'Фоны',name:'Grand Prix Pitlane',desc:'Паддок и боксы гоночной команды.',price:2200,icon:'🏎️'},
+    {id:'bg_space',cat:'Фоны',name:'Midnight Space',desc:'Космический фон с планетой и звёздами.',price:2500,icon:'🌌'},
+    {id:'founder_omega_bundle',cat:'Суперлимитированные наборы',name:'APEX OMEGA — Founder Bundle',desc:'Суперлимитированный гиперкар APEX OMEGA, эксклюзивная ливрея, комплект наклеек и фон Founder Garage. Один набор на аккаунт.',price:99999999,icon:'👑'}
   ];
   const packs = {
     starter:['😀','😎','🔥','🏁','❤️','👍'],
@@ -70,7 +75,7 @@
   const panel=(id,title,body)=>{root.innerHTML='<div class="af-panel" id="'+id+'"><div class="glass af-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px"><h2 class="font-racing" style="margin:0">'+title+'</h2><button class="btn" data-close>✕</button></div>'+body+'</div></div>';root.querySelector('[data-close]').onclick=()=>root.innerHTML='';};
   const api=()=>window.ApexBackend||null;
   const shop=()=>{
-    const cats=['Все','Двигатели','Турбонаддув','Аэродинамика','Паки эмодзи','Наклейки и ливреи'];
+    const cats=['Все','Двигатели','Турбонаддув','Аэродинамика','Паки эмодзи','Наклейки и ливреи','Фоны','Суперлимитированные наборы'];
     panel('af-shop','МАГАЗИН APEX RACING','<p style="color:#aab6c8;font-size:13px">Улучшения и косметика. Покупки будут зачисляться на аккаунт после проверки сервером.</p><div id="af-cats" style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0"></div><div id="af-products" class="af-grid"></div><p style="font-size:11px;color:#94a3b8;margin-top:14px">Покупки пока отключены: сервер магазина ещё не подключён. Локально монеты и предметы не выдаются.</p>');
     const catsEl=root.querySelector('#af-cats'), products=root.querySelector('#af-products');
     let active='Все';
