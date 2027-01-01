@@ -1808,10 +1808,7 @@ function drawMinimap() {
   ctx.fillStyle='#fff'; ctx.fillText('F',fx,fy); ctx.restore();
   // Соперники для текущего игрока всегда жёлтые; его собственный маркер — выбранного им цвета.
   aiCars.forEach((a,idx)=>marker(a.pos.x,a.pos.z,a.number||idx+2,'#facc15',5));
-  const selfColor=(window.ApexSessionData && window.ApexSessionData.verified===true && window.ApexSessionData.role==='admin')
-    ? (Save.mapMarkerColor||'#ef4444')
-    : (Save.mapMarkerColor||'#ef4444');
-  marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',selfColor,7);
+  marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',Save.mapMarkerColor||'#ef4444',7);
 }
 function updateHUD() {
   if (!playerCar || !Save.showHud) return;
