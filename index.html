@@ -168,6 +168,7 @@
     <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
+    <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
     <button class="btn" onclick="UI.openControls()">🎮 Управление</button>
     <button class="btn" onclick="UI.exitNotice()">🚪 Выход</button>
@@ -633,7 +634,7 @@ const Sound = {
     this.engOsc.frequency.setTargetAtTime(freq, now, 0.04);
     this.engOsc2.frequency.setTargetAtTime(freq * 2.01, now, 0.04);
     this.engGain.gain.setTargetAtTime(active ? (0.09 + rpmRatio * 0.08) : 0.0, now, 0.08);
-    this.screechGain.gain.setTargetAtTime(active ? Math.min(0.14, driftAmount * 0.14) : 0.0, now, 0.06);
+    this.screechGain.gain.setTargetAtTime(active ? Math.min(0.025, driftAmount * 0.025) : 0.0, now, 0.10);
   },
   beep(freq = 600, dur = 0.18) {
     this.init(); if (!this.ctx) return;
@@ -1073,8 +1074,8 @@ function buildTrack(trackDef) {
   const roadVerts = [], roadUvs = [], roadIdx = [];
   const railLeftVerts = [], railRightVerts = [], railIdx = [];
   const curbGeo = new THREE.BoxGeometry(1.0, 0.10, 4.6);
-  const concreteGeo = new THREE.BoxGeometry(1.85, 0.11, 5.8);
-  const curbBlkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65 });
+  const concreteGeo = new THREE.BoxGeometry(2.25, 0.16, 5.8);
+  const curbBlkMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
   const curbWhtMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
   const concreteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
   const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.6 });
@@ -1913,5 +1914,6 @@ UI.showMainMenu();
 lastTime = performance.now();
 animate(lastTime);
 </script>
+<script src="./track-editor.js"></script>
 </body>
 </html>
