@@ -2066,7 +2066,7 @@ const Garage = {
 const Settings = {
   setQuality(q) { Save.quality = q; persistSave(); const Multiplayer={
  room:null,channel:null,sendTimer:null,ready:false,remoteCars:new Map(),
- chatMessages:[],voiceEnabled:false,voiceMuted:false,localStream:null,voicePeers:new Map(),remoteAudio:new Map(),
+ chatMessages:[],voiceEnabled:false,voiceMuted:false,localStream:null,voicePeers:new Map(),remoteAudio:new Map(),pendingIce:new Map(),
  status(t){document.getElementById('mp-status').textContent=t;},
  open(){if(!Auth.isLoggedIn())return toast('Сначала войди в аккаунт.');document.getElementById('multiplayer-modal').classList.remove('hidden');document.getElementById('multiplayer-modal').classList.add('active');this.refreshRooms();},
  close(){document.getElementById('multiplayer-modal').classList.add('hidden');document.getElementById('multiplayer-modal').classList.remove('active');},
@@ -2186,12 +2186,17 @@ const Settings = {
   try{
    if(signal.type==='offer'){
     await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    const queued=this.pendingIce.get(message.from)||[];this.pendingIce.delete(message.from);
+    for(const candidate of queued)await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(()=>{});
     const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
     await this.sendVoiceSignal(message.from,{type:'answer',sdp:pc.localDescription});
    }else if(signal.type==='answer'&&pc.signalingState==='have-local-offer'){
     await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    const queued=this.pendingIce.get(message.from)||[];this.pendingIce.delete(message.from);
+    for(const candidate of queued)await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(()=>{});
    }else if(signal.type==='ice'&&signal.candidate){
-    await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+    if(!pc.remoteDescription){const queued=this.pendingIce.get(message.from)||[];queued.push(signal.candidate);this.pendingIce.set(message.from,queued);}
+    else await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
    }
   }catch(_e){}
  },
@@ -2217,7 +2222,7 @@ const Settings = {
  },
  async stopVoice(){
   this.voiceEnabled=false;this.voiceMuted=false;
-  for(const pc of this.voicePeers.values())pc.close();this.voicePeers.clear();
+  for(const pc of this.voicePeers.values())pc.close();this.voicePeers.clear();this.pendingIce.clear();
   for(const audio of this.remoteAudio.values())audio.remove();this.remoteAudio.clear();
   if(this.localStream)this.localStream.getTracks().forEach(t=>t.stop());this.localStream=null;
   if(this.channel)await this.updatePresence();
