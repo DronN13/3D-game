@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <style>
   :root {
     --accent: #ef4444;
@@ -174,17 +175,17 @@
   <div class="glass account-card">
     <div class="font-racing" style="font-size:11px;letter-spacing:.25em;color:#f97316;font-weight:800;">APEX RACING</div>
     <h2 id="account-title" class="font-racing" style="margin:8px 0 4px;">СОЗДАТЬ АККАУНТ</h2>
-    <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Придумай никнейм и пароль. Аккаунт сохранится в этом браузере.</p>
+    <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Создай аккаунт Apex Racing. Он будет доступен на других устройствах.</p>
     <label class="field-label" for="account-nickname">Никнейм</label>
     <input id="account-nickname" type="text" maxlength="20" autocomplete="username" placeholder="Например, Racer_01">
     <label class="field-label" for="account-car-number">Номер машины (для мини-карты)</label>
     <input id="account-car-number" type="text" inputmode="numeric" maxlength="3" placeholder="Например, 27" value="0" />
     <label class="field-label" for="account-password">Пароль</label>
-    <input id="account-password" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 6 символов">
+    <input id="account-password" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 8 символов">
     <div id="account-error" class="account-error"></div>
     <button id="account-submit" class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="Auth.submit()">ЗАРЕГИСТРИРОВАТЬСЯ</button>
     <button id="account-switch" class="account-switch" style="width:100%;" onclick="Auth.toggleMode()">Уже есть аккаунт? Войти</button>
-    <div style="font-size:10px;line-height:1.5;color:rgba(255,255,255,.45);margin-top:8px;">Локальный аккаунт: данные хранятся в этом браузере и не синхронизируются между устройствами.</div>
+    <div style="font-size:10px;line-height:1.5;color:rgba(255,255,255,.45);margin-top:8px;">Аккаунт хранится на сервере Apex Racing и доступен на других устройствах.</div>
   </div>
 </div>
 <div id="account-chip"><span id="account-chip-name"></span><button onclick="Auth.logout()">Выйти</button></div>
@@ -1811,7 +1812,7 @@ function drawMinimap() {
   // Соперники для текущего игрока всегда жёлтые; его собственный маркер — выбранного им цвета.
   aiCars.forEach((a,idx)=>marker(a.pos.x,a.pos.z,a.number||idx+2,'#facc15',5));
   const session = window.ApexSessionData;
-  const isAdmin = !!(session && session.verified === true && session.role === 'admin');
+  const isAdmin = !!(session && session.verified === true && ['admin','owner'].includes(session.role));
   const selfMarkerColor = isAdmin ? (Save.mapMarkerColor || '#22c55e') : '#ef4444';
   marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',selfMarkerColor,7);
 }
@@ -1951,7 +1952,7 @@ const Garage = {
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
   setProp(k, v) {
-    if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && window.ApexSessionData.role === 'admin')) {
+    if (k === 'mapMarkerColor' && !(window.ApexSessionData && window.ApexSessionData.verified === true && ['admin','owner'].includes(window.ApexSessionData.role))) {
       toast('Менять цвет точки может только администратор.');
       return;
     }
@@ -2051,7 +2052,7 @@ const UI = {
     if (el) { el.classList.remove('hidden'); el.classList.add('active'); }
   },
   showMainMenu() {
-    if (!Auth.isLoggedIn()) { Auth.show(); return; }
+    if (!Auth.isLoggedIn()) { Auth.restore(); return; }
     Game.clearTimers();
     this.showOverlay('main-menu');
     Mode = 'menu'; Sound.updateEngine(0, false, 0);
@@ -2133,90 +2134,42 @@ window.addEventListener('mousemove', e => {
 canvas.addEventListener('wheel', e => { if (Mode === 'garage') gDist = Math.max(4.5, Math.min(12.5, gDist + e.deltaY * 0.005)); }, { passive: true });
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); applyGraphicsQuality(); });
 
-const Auth = {
-  storageKey: 'apex_racing_local_account_v1',
-  mode: 'register',
-  account: null,
-  async hashPassword(password, saltHex) {
-    if (!window.crypto || !crypto.subtle) throw new Error('Для безопасного сохранения пароля нужен HTTPS-браузер.');
-    const enc = new TextEncoder();
-    const salt = saltHex ? Uint8Array.from(saltHex.match(/.{1,2}/g).map(x => parseInt(x,16))) : crypto.getRandomValues(new Uint8Array(16));
-    const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 180000, hash: 'SHA-256' }, key, 256);
-    return { hash: Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2,'0')).join(''), salt: Array.from(salt, b => b.toString(16).padStart(2,'0')).join('') };
-  },
-  readAccount() {
-    try { return JSON.parse(localStorage.getItem(this.storageKey) || 'null'); } catch (_) { return null; }
-  },
-  show() {
-    const saved = this.readAccount();
-    this.mode = saved ? 'login' : 'register';
-    document.getElementById('account-screen').classList.remove('hidden');
-    document.getElementById('account-nickname').value = saved ? saved.nickname : '';
-    document.getElementById('account-password').value = '';
-    document.getElementById('account-car-number').value = saved ? (saved.profileNumber || '0') : (Save.raceNumber || '0');
-    this.render();
-  },
-  render() {
-    const login = this.mode === 'login';
-    document.getElementById('account-title').textContent = login ? 'С ВОЗВРАЩЕНИЕМ' : 'СОЗДАТЬ АККАУНТ';
-    document.getElementById('account-subtitle').textContent = login ? 'Введи пароль от сохранённого на этом компьютере аккаунта.' : 'Придумай никнейм и пароль. Аккаунт сохранится в этом браузере.';
-    document.getElementById('account-submit').textContent = login ? 'ВОЙТИ В ИГРУ' : 'ЗАРЕГИСТРИРОВАТЬСЯ';
-    document.getElementById('account-switch').textContent = login ? 'Создать новый локальный аккаунт' : 'Уже есть аккаунт? Войти';
-    document.getElementById('account-password').autocomplete = login ? 'current-password' : 'new-password';
-    document.getElementById('account-error').textContent = '';
-  },
-  toggleMode() {
-    const saved = this.readAccount();
-    if (this.mode === 'login' && saved) {
-      document.getElementById('account-error').textContent = 'На этом браузере уже сохранён аккаунт. Для нового аккаунта сначала выйди из него.';
-      return;
-    }
-    this.mode = this.mode === 'login' ? 'register' : 'login';
-    this.render();
-  },
-  async submit() {
-    const nickname = document.getElementById('account-nickname').value.trim();
-    const password = document.getElementById('account-password').value;
-    const profileNumber = String(document.getElementById('account-car-number').value || '').replace(/[^0-9]/g,'').slice(0,3);
-    const error = document.getElementById('account-error');
-    if (!/^[\p{L}\p{N}_ -]{3,20}$/u.test(nickname)) { error.textContent = 'Никнейм: от 3 до 20 символов, без спецсимволов.'; return; }
-    if (profileNumber !== '' && Number(profileNumber) === 13) { error.textContent = 'Номер 13 недоступен. Выбери другой номер.'; return; }
-    if (password.length < 6) { error.textContent = 'Пароль должен содержать минимум 6 символов.'; return; }
-    const saved = this.readAccount();
-    try {
-      if (this.mode === 'register') {
-        if (saved) { error.textContent = 'В этом браузере уже есть аккаунт. Войди в него.'; this.mode = 'login'; this.render(); return; }
-        const derived = await this.hashPassword(password);
-        localStorage.setItem(this.storageKey, JSON.stringify({ nickname, hash: derived.hash, salt: derived.salt, profileNumber: profileNumber || '0', version: 1 }));
-      } else {
-        if (!saved || saved.nickname.toLowerCase() !== nickname.toLowerCase()) { error.textContent = 'Аккаунт с таким никнеймом не найден на этом компьютере.'; return; }
-        const derived = await this.hashPassword(password, saved.salt);
-        if (derived.hash !== saved.hash) { error.textContent = 'Неверный пароль.'; return; }
-      }
-      this.account = { nickname };
-      Save.raceNumber = profileNumber || (saved && saved.profileNumber) || '0';
-      if (this.mode === 'login' && saved) { saved.profileNumber = Save.raceNumber; localStorage.setItem(this.storageKey, JSON.stringify(saved)); }
-      persistSave();
-      this.enterGame();
-    } catch (e) {
-      error.textContent = e.message || 'Не удалось сохранить аккаунт в браузере.';
-    }
-  },
-  enterGame() {
-    document.getElementById('account-screen').classList.add('hidden');
-    document.getElementById('account-chip-name').textContent = '👤 ' + this.account.nickname;
-    document.getElementById('account-chip').style.display = 'flex';
-    UI.showMainMenu();
-  },
-  logout() {
-    this.account = null;
-    document.getElementById('account-chip').style.display = 'none';
-    this.show();
-  },
-  isLoggedIn() { return !!this.account; }
+const SUPABASE_URL='https://omtzalittmvpgbbwmxds.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_3GgQEPrWBPn4KCJdNlRsKA_oZKtvlyK';
+const apexSupabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const Auth={
+ mode:'register',account:null,
+ show(){document.getElementById('account-screen').classList.remove('hidden');document.getElementById('account-password').value='';this.render();},
+ render(){const login=this.mode==='login';document.getElementById('account-title').textContent=login?'С ВОЗВРАЩЕНИЕМ':'СОЗДАТЬ АККАУНТ';document.getElementById('account-subtitle').textContent=login?'Войди в свой аккаунт Apex Racing.':'Создай аккаунт Apex Racing. Он будет доступен на других устройствах.';document.getElementById('account-submit').textContent=login?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';document.getElementById('account-switch').textContent=login?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти';document.getElementById('account-password').autocomplete=login?'current-password':'new-password';document.getElementById('account-error').textContent='';},
+ toggleMode(){this.mode=this.mode==='login'?'register':'login';this.render();},
+ async submit(){
+  const username=document.getElementById('account-nickname').value.trim(),password=document.getElementById('account-password').value;
+  const profileNumber=String(document.getElementById('account-car-number').value||'').replace(/[^0-9]/g,'').slice(0,3);
+  const error=document.getElementById('account-error'),button=document.getElementById('account-submit');
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){error.textContent='Никнейм: 3–20 символов, латинские буквы, цифры и _. ';return;}
+  if(profileNumber!==''&&Number(profileNumber)===13){error.textContent='Номер 13 недоступен.';return;}
+  if(password.length<8){error.textContent='Пароль должен содержать минимум 8 символов.';return;}
+  button.disabled=true;button.textContent='ПОДКЛЮЧЕНИЕ...';error.textContent='';
+  try{
+   const response=await fetch(SUPABASE_URL+'/functions/v1/apex-account',{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:this.mode,username,password})});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||'Не удалось выполнить вход.');
+   const {error:sessionError}=await apexSupabase.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});if(sessionError)throw sessionError;
+   this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins};
+   Save.raceNumber=profileNumber||'0';persistSave();this.enterGame();
+  }catch(e){error.textContent=e.message||'Ошибка соединения с сервером.';}
+  finally{button.disabled=false;this.render();}
+ },
+ async restore(){
+  const {data}=await apexSupabase.auth.getSession();if(!data.session){this.account=null;this.show();return;}
+  const {data:profile,error}=await apexSupabase.from('profiles').select('id,username,role,account_status,coins').eq('id',data.session.user.id).single();
+  if(error||!profile||profile.account_status!=='active'){await apexSupabase.auth.signOut();this.account=null;this.show();return;}
+  this.account={id:profile.id,username:profile.username,role:profile.role,coins:profile.coins};
+  window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins};this.enterGame();
+ },
+ enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';document.getElementById('coin-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU');UI.showMainMenu();},
+ async logout(){await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ isLoggedIn(){return !!this.account;}
 };
-
 applyGraphicsQuality();
 updateCoinCounter();
 setInterval(updateCoinCounter, 1000);
