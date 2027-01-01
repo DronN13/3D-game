@@ -267,7 +267,33 @@
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><h2 class="font-racing" style="margin:0;">МУЛЬТИПЛЕЕР</h2><button class="btn" onclick="Multiplayer.close()">✕</button></div>
 <div id="mp-status" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Комнаты Apex Racing</div>
 <div id="mp-lobby"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><button class="btn btn-primary" onclick="Multiplayer.createRoom()">＋ СОЗДАТЬ КОМНАТУ</button><button class="btn" onclick="Multiplayer.refreshRooms()">↻ ОБНОВИТЬ</button></div><div id="mp-room-list" style="display:grid;gap:8px;"></div></div>
-<div id="mp-room" class="hidden"><div class="font-racing" id="mp-room-title" style="font-size:18px;margin-bottom:6px;">КОМНАТА</div><div id="mp-room-info" style="font-size:12px;color:#94a3b8;margin-bottom:12px;"></div><div id="mp-player-list" style="display:grid;gap:6px;margin-bottom:14px;"></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="Multiplayer.toggleReady()">ГОТОВ</button><button id="mp-start" class="btn btn-primary hidden" onclick="Multiplayer.startRace()">НАЧАТЬ ЗАЕЗД</button><button class="btn" onclick="Multiplayer.leaveRoom()">ПОКИНУТЬ КОМНАТУ</button></div></div>
+<div id="mp-room" class="hidden">
+<div class="font-racing" id="mp-room-title" style="font-size:18px;margin-bottom:6px;">КОМНАТА</div>
+<div id="mp-room-info" style="font-size:12px;color:#94a3b8;margin-bottom:12px;"></div>
+<div id="mp-player-list" style="display:grid;gap:6px;margin-bottom:14px;"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+<button class="btn" onclick="Multiplayer.toggleReady()">ГОТОВ</button>
+<button id="mp-start" class="btn btn-primary hidden" onclick="Multiplayer.startRace()">НАЧАТЬ ЗАЕЗД</button>
+<button class="btn" onclick="Multiplayer.leaveRoom()">ПОКИНУТЬ КОМНАТУ</button>
+</div>
+<div class="glass" style="padding:12px;margin-bottom:12px;">
+<div style="font-weight:800;margin-bottom:8px;">🎙️ ГОЛОСОВОЙ ЧАТ</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button id="mp-voice-toggle" class="btn btn-primary" onclick="Multiplayer.toggleVoice()">ВКЛЮЧИТЬ МИКРОФОН</button>
+<button id="mp-voice-mute" class="btn" onclick="Multiplayer.toggleMute()" disabled>ЗАГЛУШИТЬ</button>
+</div>
+<div id="mp-voice-status" style="font-size:11px;color:#94a3b8;margin-top:8px;">Голос выключен. Браузер запросит разрешение на микрофон.</div>
+</div>
+<div class="glass" style="padding:12px;">
+<div style="font-weight:800;margin-bottom:8px;">💬 ЧАТ КОМНАТЫ</div>
+<div id="mp-chat-messages" aria-live="polite" style="height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:4px;margin-bottom:10px;user-select:text;-webkit-user-select:text;"></div>
+<div style="display:flex;gap:8px;">
+<input id="mp-chat-input" maxlength="500" placeholder="Напиши сообщение..." onkeydown="if(event.key==='Enter'){event.preventDefault();Multiplayer.sendChat();}" style="flex:1;min-width:0;padding:11px;border-radius:10px;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.18);user-select:text;-webkit-user-select:text;">
+<button class="btn btn-primary" onclick="Multiplayer.sendChat()">ОТПРАВИТЬ</button>
+</div>
+<div id="mp-chat-status" style="font-size:10px;color:#94a3b8;margin-top:6px;"></div>
+</div>
+</div>
 </div></div>
 <div id="tracks-modal" class="overlay modal-wrap hidden">
   <div class="glass modal-card">
@@ -2040,6 +2066,7 @@ const Garage = {
 const Settings = {
   setQuality(q) { Save.quality = q; persistSave(); const Multiplayer={
  room:null,channel:null,sendTimer:null,ready:false,remoteCars:new Map(),
+ chatMessages:[],voiceEnabled:false,voiceMuted:false,localStream:null,voicePeers:new Map(),remoteAudio:new Map(),
  status(t){document.getElementById('mp-status').textContent=t;},
  open(){if(!Auth.isLoggedIn())return toast('Сначала войди в аккаунт.');document.getElementById('multiplayer-modal').classList.remove('hidden');document.getElementById('multiplayer-modal').classList.add('active');this.refreshRooms();},
  close(){document.getElementById('multiplayer-modal').classList.add('hidden');document.getElementById('multiplayer-modal').classList.remove('active');},
@@ -2048,10 +2075,11 @@ const Settings = {
   const {data,error}=await apexSupabase.from('game_rooms').select('id,name,track_id,status,max_players,host_id,created_at').eq('status','waiting').order('created_at',{ascending:false}).limit(25);
   if(error){this.status('Ошибка: '+error.message);return;}
   const list=document.getElementById('mp-room-list');list.innerHTML='';
-  if(!data.length){list.textContent='Пока нет открытых комнат. Создай первую!';}
+  if(!data.length)list.textContent='Пока нет открытых комнат. Создай первую!';
   data.forEach(room=>{
    const row=document.createElement('div');row.className='glass';row.style.cssText='padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;';
-   const info=document.createElement('div');const title=document.createElement('b');title.textContent=room.name;const sub=document.createElement('div');sub.style.cssText='font-size:11px;color:#94a3b8;margin-top:4px;';sub.textContent='Трасса: '+room.track_id+' · до '+room.max_players+' игроков';info.append(title,sub);
+   const info=document.createElement('div'),title=document.createElement('b'),sub=document.createElement('div');
+   title.textContent=room.name;sub.style.cssText='font-size:11px;color:#94a3b8;margin-top:4px;';sub.textContent='Трасса: '+room.track_id+' · до '+room.max_players+' игроков';info.append(title,sub);
    const btn=document.createElement('button');btn.className='btn btn-primary';btn.textContent='ВОЙТИ';btn.onclick=()=>this.joinRoom(room);row.append(info,btn);list.append(row);
   });
   this.status('Открытых комнат: '+data.length);
@@ -2069,30 +2097,136 @@ const Settings = {
   this.room=room;this.ready=false;Save.trackId=room.track_id;
   document.getElementById('mp-lobby').classList.add('hidden');document.getElementById('mp-room').classList.remove('hidden');
   document.getElementById('mp-room-title').textContent=room.name;document.getElementById('mp-start').classList.toggle('hidden',room.host_id!==Auth.account.id);
+  this.chatMessages=[];document.getElementById('mp-chat-messages').innerHTML='';document.getElementById('mp-chat-status').textContent='Загружаем историю...';
+  const {data:history,error:historyError}=await apexSupabase.from('chat_messages').select('id,room_id,sender_id,sender_username,content,created_at').eq('room_id',room.id).order('created_at',{ascending:true}).limit(60);
+  if(historyError)document.getElementById('mp-chat-status').textContent='История чата недоступна: '+historyError.message;
+  else{history.forEach(m=>this.renderChatMessage(m));document.getElementById('mp-chat-status').textContent='Сообщения сохраняются в истории комнаты.';}
   this.channel=apexSupabase.channel('race:'+room.id,{config:{private:true,presence:{key:Auth.account.id}}});
   this.channel.on('presence',{event:'sync'},()=>this.renderMembers());
   this.channel.on('broadcast',{event:'car-state'},({payload})=>this.updateRemote(payload));
   this.channel.on('broadcast',{event:'race-start'},()=>{if(Mode!=='racing')Game.launchRace();this.close();});
   this.channel.on('broadcast',{event:'lobby-refresh'},()=>this.renderMembers());
+  this.channel.on('broadcast',{event:'voice-signal'},({payload})=>this.handleVoiceSignal(payload));
+  this.channel.on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages',filter:'room_id=eq.'+room.id},({new:message})=>this.renderChatMessage(message));
   this.channel.subscribe(async status=>{
-   if(status==='SUBSCRIBED'){await this.channel.track({userId:Auth.account.id,username:Auth.account.username,ready:false});this.status('Подключено. Ожидаем игроков.');this.renderMembers();}
-   else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')this.status('Не удалось подключиться к комнате.');
+   if(status==='SUBSCRIBED'){
+    await this.updatePresence();this.status('Подключено. Ожидаем игроков.');this.renderMembers();
+   }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')this.status('Не удалось подключиться к комнате.');
   });
+ },
+ async updatePresence(){
+  if(!this.channel||!Auth.account)return;
+  await this.channel.track({userId:Auth.account.id,username:Auth.account.username,ready:this.ready,voice:this.voiceEnabled,muted:this.voiceMuted});
  },
  renderMembers(){
   if(!this.channel)return;const players=Object.values(this.channel.presenceState()).flat();const list=document.getElementById('mp-player-list');list.innerHTML='';
-  players.forEach(p=>{const row=document.createElement('div');row.className='glass';row.style.cssText='padding:9px 12px;font-size:13px;';row.textContent=(p.username||'Гонщик')+(p.userId===this.room.host_id?' · СОЗДАТЕЛЬ':'')+(p.ready?' · ГОТОВ':'');list.append(row);});
+  players.forEach(p=>{const row=document.createElement('div');row.className='glass';row.style.cssText='padding:9px 12px;font-size:13px;';row.textContent=(p.username||'Гонщик')+(p.userId===this.room.host_id?' · СОЗДАТЕЛЬ':'')+(p.ready?' · ГОТОВ':'')+(p.voice?(p.muted?' · 🎙️ без звука':' · 🎙️ голос включён'):'');list.append(row);});
   document.getElementById('mp-room-info').textContent='Игроков онлайн: '+players.length+'/'+this.room.max_players+' · Трасса: '+this.room.track_id;
+  this.syncVoicePeers(players);
  },
- async toggleReady(){this.ready=!this.ready;if(this.channel){await this.channel.track({userId:Auth.account.id,username:Auth.account.username,ready:this.ready});await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});}},
+ async toggleReady(){this.ready=!this.ready;await this.updatePresence();if(this.channel)await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});},
  async startRace(){
   if(!this.room||this.room.host_id!==Auth.account.id)return;
   const {error}=await apexSupabase.from('game_rooms').update({status:'racing',started_at:new Date().toISOString()}).eq('id',this.room.id);
   if(error){this.status('Ошибка старта: '+error.message);return;}
   await this.channel.send({type:'broadcast',event:'race-start',payload:{}});this.close();Game.launchRace();
  },
+ renderChatMessage(message){
+  if(!message||this.chatMessages.some(m=>String(m.id)===String(message.id)))return;
+  this.chatMessages.push(message);if(this.chatMessages.length>100)this.chatMessages.shift();
+  const box=document.getElementById('mp-chat-messages');if(!box)return;
+  const row=document.createElement('div');row.style.cssText='font-size:12px;line-height:1.45;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;';
+  const meta=document.createElement('span');meta.style.cssText='font-weight:800;color:'+(message.sender_id===Auth.account.id?'#fb923c':'#93c5fd')+';';meta.textContent=(message.sender_username||'Гонщик')+': ';
+  const body=document.createElement('span');body.textContent=message.content||'';row.append(meta,body);box.append(row);box.scrollTop=box.scrollHeight;
+ },
+ async sendChat(){
+  if(!this.room||!Auth.account)return;
+  const input=document.getElementById('mp-chat-input'),content=input.value.trim();if(!content)return;
+  input.disabled=true;
+  const {error}=await apexSupabase.from('chat_messages').insert({room_id:this.room.id,sender_id:Auth.account.id,content});
+  input.disabled=false;
+  if(error){document.getElementById('mp-chat-status').textContent=error.message.includes('wait')?'Подожди немного перед следующим сообщением.':'Не удалось отправить: '+error.message;return;}
+  input.value='';document.getElementById('mp-chat-status').textContent='Отправлено';
+ },
+ async sendVoiceSignal(to,payload){
+  if(!this.channel)return;
+  await this.channel.send({type:'broadcast',event:'voice-signal',payload:{from:Auth.account.id,to,signal:payload}});
+ },
+ ensureVoicePeer(remoteId,allowOffer=true){
+  if(this.voicePeers.has(remoteId))return this.voicePeers.get(remoteId);
+  const pc=new RTCPeerConnection({iceServers:[
+   {urls:'stun:stun.l.google.com:19302'},
+   {urls:'stun:stun.cloudflare.com:3478'}
+  ]});
+  if(this.localStream)this.localStream.getTracks().forEach(track=>pc.addTrack(track,this.localStream));
+  pc.onicecandidate=e=>{if(e.candidate)this.sendVoiceSignal(remoteId,{type:'ice',candidate:e.candidate.toJSON()});};
+  pc.ontrack=e=>{
+   let audio=this.remoteAudio.get(remoteId);
+   if(!audio){audio=document.createElement('audio');audio.autoplay=true;audio.playsInline=true;audio.style.display='none';document.body.append(audio);this.remoteAudio.set(remoteId,audio);}
+   audio.srcObject=e.streams[0];audio.play().catch(()=>{});
+  };
+  pc.onconnectionstatechange=()=>{
+   if(pc.connectionState==='failed')document.getElementById('mp-voice-status').textContent='Не удалось соединиться с одним из игроков. Возможно, нужен TURN-сервер.';
+  };
+  this.voicePeers.set(remoteId,pc);
+  if(allowOffer&&Auth.account.id.localeCompare(remoteId)<0){
+   pc.createOffer().then(offer=>pc.setLocalDescription(offer).then(()=>this.sendVoiceSignal(remoteId,{type:'offer',sdp:pc.localDescription}))).catch(()=>{});
+  }
+  return pc;
+ },
+ syncVoicePeers(players){
+  if(!this.voiceEnabled)return;
+  const active=new Set(players.filter(p=>p.userId!==Auth.account.id&&p.voice).map(p=>p.userId));
+  for(const id of active)this.ensureVoicePeer(id,true);
+  for(const [id,pc] of this.voicePeers){if(!active.has(id)){pc.close();this.voicePeers.delete(id);const audio=this.remoteAudio.get(id);if(audio){audio.remove();this.remoteAudio.delete(id);}}}
+ },
+ async handleVoiceSignal(message){
+  if(!this.voiceEnabled||!message||message.to!==Auth.account.id||!message.from||!message.signal)return;
+  const pc=this.ensureVoicePeer(message.from,false),signal=message.signal;
+  try{
+   if(signal.type==='offer'){
+    await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+    await this.sendVoiceSignal(message.from,{type:'answer',sdp:pc.localDescription});
+   }else if(signal.type==='answer'&&pc.signalingState==='have-local-offer'){
+    await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+   }else if(signal.type==='ice'&&signal.candidate){
+    await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+   }
+  }catch(_e){}
+ },
+ async toggleVoice(){
+  if(!this.room||!this.channel)return;
+  if(this.voiceEnabled){await this.stopVoice();return;}
+  if(!navigator.mediaDevices?.getUserMedia){document.getElementById('mp-voice-status').textContent='Браузер не поддерживает доступ к микрофону.';return;}
+  try{
+   this.localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+   this.voiceEnabled=true;this.voiceMuted=false;await this.updatePresence();
+   document.getElementById('mp-voice-toggle').textContent='ВЫКЛЮЧИТЬ МИКРОФОН';
+   document.getElementById('mp-voice-mute').disabled=false;document.getElementById('mp-voice-mute').textContent='ЗАГЛУШИТЬ';
+   document.getElementById('mp-voice-status').textContent='Микрофон включён. Подключаем голос других игроков...';
+   this.syncVoicePeers(Object.values(this.channel.presenceState()).flat());
+  }catch(e){document.getElementById('mp-voice-status').textContent=e.name==='NotAllowedError'?'Нет разрешения на микрофон. Разреши доступ в браузере.':'Не удалось включить микрофон: '+e.message;}
+ },
+ async toggleMute(){
+  if(!this.voiceEnabled)return;
+  this.voiceMuted=!this.voiceMuted;this.localStream?.getAudioTracks().forEach(t=>t.enabled=!this.voiceMuted);
+  await this.updatePresence();
+  document.getElementById('mp-voice-mute').textContent=this.voiceMuted?'ВКЛЮЧИТЬ ЗВУК':'ЗАГЛУШИТЬ';
+  document.getElementById('mp-voice-status').textContent=this.voiceMuted?'Микрофон заглушён.':'Микрофон работает.';
+ },
+ async stopVoice(){
+  this.voiceEnabled=false;this.voiceMuted=false;
+  for(const pc of this.voicePeers.values())pc.close();this.voicePeers.clear();
+  for(const audio of this.remoteAudio.values())audio.remove();this.remoteAudio.clear();
+  if(this.localStream)this.localStream.getTracks().forEach(t=>t.stop());this.localStream=null;
+  if(this.channel)await this.updatePresence();
+  const toggle=document.getElementById('mp-voice-toggle'),mute=document.getElementById('mp-voice-mute'),status=document.getElementById('mp-voice-status');
+  if(toggle)toggle.textContent='ВКЛЮЧИТЬ МИКРОФОН';if(mute){mute.textContent='ЗАГЛУШИТЬ';mute.disabled=true;}if(status)status.textContent='Голос выключен.';
+ },
  async leaveRoom(){
   if(this.sendTimer)clearInterval(this.sendTimer);this.sendTimer=null;
+  await this.stopVoice();
   if(this.channel){await this.channel.untrack();await apexSupabase.removeChannel(this.channel);}
   if(this.room){if(this.room.host_id===Auth.account.id)await apexSupabase.from('game_rooms').delete().eq('id',this.room.id);else await apexSupabase.from('room_members').delete().eq('room_id',this.room.id).eq('user_id',Auth.account.id);}
   this.channel=null;this.room=null;for(const v of this.remoteCars.values())scene.remove(v.mesh.root);this.remoteCars.clear();
@@ -2247,7 +2381,7 @@ const Auth={
   window.ApexSessionData={verified:true,role:profile.role,username:profile.username,userId:profile.id,coins:profile.coins};this.enterGame();
  },
  enterGame(){document.getElementById('account-screen').classList.add('hidden');document.getElementById('account-chip-name').textContent='👤 '+this.account.username;document.getElementById('account-chip').style.display='flex';document.getElementById('coin-balance').textContent=Number(this.account.coins||0).toLocaleString('ru-RU');UI.showMainMenu();},
- async logout(){await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
+ async logout(){if(Multiplayer.room)await Multiplayer.leaveRoom();await apexSupabase.auth.signOut();this.account=null;window.ApexSessionData=null;document.getElementById('account-chip').style.display='none';this.show();},
  isLoggedIn(){return !!this.account;}
 };
 applyGraphicsQuality();
