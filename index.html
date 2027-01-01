@@ -1314,8 +1314,8 @@ function createAIEntities() {
   aiCars.forEach(a => scene.remove(a.mesh.root)); aiCars = [];
   const diffMul = raceCfg.diff === 'hard' ? 1.05 : raceCfg.diff === 'easy' ? 0.78 : 0.92;
   const profiles = [
-    { name: 'Viper AI (Агрессор)',   color: '#0ea5e9', plate: 'VIPER',  style: 'aggressive', baseSpeed: 50, preferredLane: -2.8, steerGain: 4.8, mass: 1.05, weave: 0.125 },
-    { name: 'Falcon AI (Снайпер)',   color: '#facc15', plate: 'FALCON', style: 'smooth',     baseSpeed: 48, preferredLane:  0.0, steerGain: 6.2, mass: 0.95, weave: 0.4 },
+    { name: 'Viper AI (Агрессор)',   color: '#0ea5e9', plate: 'VIPER',  style: 'aggressive', baseSpeed: 50, preferredLane: -2.8, steerGain: 4.8, mass: 1.05, weave: 0.45 },
+    { name: 'Falcon AI (Снайпер)',   color: '#facc15', plate: 'FALCON', style: 'smooth',     baseSpeed: 48, preferredLane:  0.0, steerGain: 6.2, mass: 0.95, weave: 0.12 },
     { name: 'Kronos AI (Дрифтер)',   color: '#22c55e', plate: 'KRONOS', style: 'drifter',    baseSpeed: 47, preferredLane:  3.0, steerGain: 3.9, mass: 1.15, weave: 0.65 }
   ];
   for (let i = 0; i < profiles.length; i++) {
