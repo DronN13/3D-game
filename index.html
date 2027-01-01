@@ -169,6 +169,7 @@
   <div id="sl-3" class="light-bulb"></div>
 </div>
 
+<div id="coin-counter" class="glass" style="position:fixed;top:12px;right:14px;z-index:90;padding:9px 14px;border:1px solid rgba(250,204,21,.35);font-weight:900;color:#facc15;display:flex;gap:8px;align-items:center;">🪙 <span>Монеты: <b id="coin-balance">—</b></span></div>
 <div id="account-screen">
   <div class="glass account-card">
     <div class="font-racing" style="font-size:11px;letter-spacing:.25em;color:#f97316;font-weight:800;">APEX RACING</div>
@@ -589,7 +590,8 @@ const CARS = [
   { id: 'muscle_r', name: 'Muscle R', desc: 'Мощный американский маслкар.', length: 4.92, width: 2.00, height: 1.38, wheelBase: 2.91, baseMass: 1660, baseGrip: 1.08, cabinStart: -0.88, cabinEnd: 0.96, roofH: 0.62, hoodH: 0.72, defaultColor: '#2563eb', defaultEngine: 'V8', defaultDrive: 'RWD' },
   { id: 'rally_x', name: 'Rally X', desc: 'Раллийный хэтчбек с высоким кузовом.', length: 4.18, width: 1.88, height: 1.48, wheelBase: 2.55, baseMass: 1280, baseGrip: 1.20, cabinStart: -0.68, cabinEnd: 0.88, roofH: 0.68, hoodH: 0.58, defaultColor: '#22c55e', defaultEngine: 'V6', defaultDrive: 'AWD' },
   { id: 'euro_gt', name: 'Euro GT', desc: 'Гран-туризмо для быстрых трасс.', length: 4.82, width: 1.98, height: 1.30, wheelBase: 2.88, baseMass: 1510, baseGrip: 1.24, cabinStart: -0.92, cabinEnd: 0.86, roofH: 0.55, hoodH: 0.66, defaultColor: '#7c3aed', defaultEngine: 'V10', defaultDrive: 'AWD' },
-  { id: 'track_monster', name: 'Track Monster', desc: 'Широкий трековый автомобиль с большим прижимом.', length: 4.70, width: 2.12, height: 1.12, wheelBase: 2.80, baseMass: 1160, baseGrip: 1.42, cabinStart: -0.86, cabinEnd: 0.80, roofH: 0.46, hoodH: 0.52, defaultColor: '#f97316', defaultEngine: 'V12', defaultDrive: 'AWD' }
+  { id: 'track_monster', name: 'Track Monster', desc: 'Широкий трековый автомобиль с большим прижимом.', length: 4.70, width: 2.12, height: 1.12, wheelBase: 2.80, baseMass: 1160, baseGrip: 1.42, cabinStart: -0.86, cabinEnd: 0.80, roofH: 0.46, hoodH: 0.52, defaultColor: '#f97316', defaultEngine: 'V12', defaultDrive: 'AWD' },
+  { id: 'apex_omega', name: 'APEX OMEGA Founder Edition', desc: 'Суперлимитированный гиперкар из набора Founder Omega.', length: 4.82, width: 2.16, height: 1.08, wheelBase: 2.86, baseMass: 1090, baseGrip: 1.48, cabinStart: -0.91, cabinEnd: 0.78, roofH: 0.43, hoodH: 0.49, defaultColor: '#facc15', defaultEngine: 'V12', defaultDrive: 'AWD' }
 ];
 const ENGINES = {
   V2:  { name: 'V2 Eco',   hp: 190, torque: 210, maxSpeed: 205, mass: 75,  accel: 12.5, pitchBase: 55,  pitchMul: 140, wave: 'triangle', fuel: 'Низкий' },
@@ -634,7 +636,18 @@ function loadSave() {
 function persistSave() {
   try { localStorage.setItem('apex_racing_3d_v1', JSON.stringify(Save)); } catch (e) {}
 }
-function getCarDef(id = Save.carId) { return CARS.find(c => c.id === id) || CARS[0]; }
+function hasFounderBundle() {
+  return !!(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('founder_omega_bundle'));
+}
+function getCarDef(id = Save.carId) {
+  if (id === 'apex_omega' && !hasFounderBundle()) return CARS[0];
+  return CARS.find(c => c.id === id) || CARS[0];
+}
+function updateCoinCounter() {
+  const el=document.getElementById('coin-balance'); if(!el)return;
+  const value=window.ApexSessionData && window.ApexSessionData.verified===true ? window.ApexSessionData.coins : null;
+  el.textContent=value===null||value===undefined?'—':(value==='infinity'?'∞':Number(value).toLocaleString('ru-RU'));
+}
 function getTrackDef(id = Save.trackId) { return TRACKS.find(t => t.id === id) || TRACKS[0]; }
 function getCarStats() {
   const c = getCarDef();
@@ -1791,6 +1804,7 @@ function drawMinimap() {
 }
 function updateHUD() {
   if (!playerCar || !Save.showHud) return;
+  updateCoinCounter();
   document.getElementById('h-speed').textContent = Math.round(Math.abs(playerCar.speed * 3.6));
   document.getElementById('h-gear').textContent = playerCar.gear;
   document.getElementById('h-rpm').style.width = Math.round(playerCar.rpm * 100) + '%';
@@ -2008,7 +2022,8 @@ const UI = {
   },
   openPreRace() {
     document.getElementById('pr-track').innerHTML = TRACKS.map(t => `<option value="${t.id}" ${Save.trackId===t.id?'selected':''}>${t.name} (${t.country})</option>`).join('');
-    document.getElementById('pr-car').innerHTML = CARS.map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
+    if (Save.carId === 'apex_omega' && !hasFounderBundle()) Save.carId = 'apex_gt';
+    document.getElementById('pr-car').innerHTML = CARS.filter(c => c.id !== 'apex_omega' || hasFounderBundle()).map(c => `<option value="${c.id}" ${Save.carId===c.id?'selected':''}>${c.name}</option>`).join('');
     document.getElementById('pr-weather').value = Save.weather || 'clear';
     document.getElementById('pr-spec').textContent = `${Save.engine} • ${Save.drivetrain} • ${getCarStats().hp} л.с.`;
     this.showOverlay('prerace-modal');
@@ -2021,9 +2036,10 @@ const UI = {
     this.showOverlay('tracks-modal');
   },
   openCars() {
-    document.getElementById('cars-list').innerHTML = CARS.map(c =>
-      `<div class="glass" style="padding:16px; border-color:${Save.carId===c.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div class="font-racing" style="font-size:16px; font-weight:800;">${c.name}</div><p style="font-size:12px; color:var(--muted); margin:6px 0 12px;">${c.desc}</p><div style="font-size:12px; line-height:1.8; margin-bottom:12px;">Базовая масса: <b>${c.baseMass} кг</b><br>Сцепление: <b>${c.baseGrip.toFixed(2)}</b><br>Двигатель: <b>${c.defaultEngine} (${c.defaultDrive})</b></div><button class="btn ${Save.carId===c.id?'btn-primary':''}" style="width:100%;" onclick="Save.carId='${c.id}'; persistSave(); UI.openCars(); toast('Автомобиль выбран');">${Save.carId===c.id ? 'Выбрано' : 'Выбрать'}</button></div>`
-    ).join('');
+    document.getElementById('cars-list').innerHTML = CARS.map(c => {
+      const locked = c.id === 'apex_omega' && !hasFounderBundle();
+      return `<div class="glass" style="padding:16px; border-color:${Save.carId===c.id?'#ef4444':'rgba(255,255,255,0.12)'};"><div class="font-racing" style="font-size:16px; font-weight:800;">${c.name}</div><p style="font-size:12px; color:var(--muted); margin:6px 0 12px;">${c.desc}</p><div style="font-size:12px; line-height:1.8; margin-bottom:12px;">Базовая масса: <b>${c.baseMass} кг</b><br>Сцепление: <b>${c.baseGrip.toFixed(2)}</b><br>Двигатель: <b>${c.defaultEngine} (${c.defaultDrive})</b></div><button class="btn ${Save.carId===c.id?'btn-primary':''}" style="width:100%;" ${locked?'disabled':''} onclick="Save.carId='${c.id}'; persistSave(); UI.openCars(); toast('Автомобиль выбран');">${locked?'В наборе Founder Omega':(Save.carId===c.id ? 'Выбрано' : 'Выбрать')}</button></div>`;
+    }).join('');
     this.showOverlay('cars-modal');
   },
   openGarage() { this.showOverlay('garage-ui'); Garage.open(); },
@@ -2163,6 +2179,7 @@ const Auth = {
 };
 
 applyGraphicsQuality();
+updateCoinCounter();
 Auth.show();
 lastTime = performance.now();
 animate(lastTime);
