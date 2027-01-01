@@ -198,6 +198,7 @@
   </div>
   <div class="menu-nav">
     <button class="btn btn-primary" onclick="UI.openPreRace()">🏁 Начать гонку</button>
+    <button class="btn" onclick="Multiplayer.open()">🌐 Мультиплеер</button>
     <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
@@ -262,6 +263,12 @@
   </div>
 </div>
 
+<div id="multiplayer-modal" class="overlay modal-wrap hidden"><div class="glass modal-card" style="max-width:760px;">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><h2 class="font-racing" style="margin:0;">МУЛЬТИПЛЕЕР</h2><button class="btn" onclick="Multiplayer.close()">✕</button></div>
+<div id="mp-status" style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Комнаты Apex Racing</div>
+<div id="mp-lobby"><div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;"><button class="btn btn-primary" onclick="Multiplayer.createRoom()">＋ СОЗДАТЬ КОМНАТУ</button><button class="btn" onclick="Multiplayer.refreshRooms()">↻ ОБНОВИТЬ</button></div><div id="mp-room-list" style="display:grid;gap:8px;"></div></div>
+<div id="mp-room" class="hidden"><div class="font-racing" id="mp-room-title" style="font-size:18px;margin-bottom:6px;">КОМНАТА</div><div id="mp-room-info" style="font-size:12px;color:#94a3b8;margin-bottom:12px;"></div><div id="mp-player-list" style="display:grid;gap:6px;margin-bottom:14px;"></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn" onclick="Multiplayer.toggleReady()">ГОТОВ</button><button id="mp-start" class="btn btn-primary hidden" onclick="Multiplayer.startRace()">НАЧАТЬ ЗАЕЗД</button><button class="btn" onclick="Multiplayer.leaveRoom()">ПОКИНУТЬ КОМНАТУ</button></div></div>
+</div></div>
 <div id="tracks-modal" class="overlay modal-wrap hidden">
   <div class="glass modal-card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
@@ -1914,7 +1921,7 @@ function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
   lastTime = now;
-  if (Mode === 'racing') { raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); }
+  if (Mode === 'racing') { raceTimer += dt; lapTimer += dt; updatePlayerPhysics(dt); updateAI(dt); updateHUD(); if (Multiplayer.room && !Multiplayer.sendTimer) Multiplayer.startSync(); }
   updateCamera(dt);
   renderer.render(scene, camera);
 }
@@ -2031,7 +2038,80 @@ const Garage = {
 };
 
 const Settings = {
-  setQuality(q) { Save.quality = q; persistSave(); applyGraphicsQuality(); toast('Качество графики обновлено'); },
+  setQuality(q) { Save.quality = q; persistSave(); const Multiplayer={
+ room:null,channel:null,sendTimer:null,ready:false,remoteCars:new Map(),
+ status(t){document.getElementById('mp-status').textContent=t;},
+ open(){if(!Auth.isLoggedIn())return toast('Сначала войди в аккаунт.');document.getElementById('multiplayer-modal').classList.remove('hidden');document.getElementById('multiplayer-modal').classList.add('active');this.refreshRooms();},
+ close(){document.getElementById('multiplayer-modal').classList.add('hidden');document.getElementById('multiplayer-modal').classList.remove('active');},
+ async refreshRooms(){
+  this.status('Загружаем комнаты...');
+  const {data,error}=await apexSupabase.from('game_rooms').select('id,name,track_id,status,max_players,host_id,created_at').eq('status','waiting').order('created_at',{ascending:false}).limit(25);
+  if(error){this.status('Ошибка: '+error.message);return;}
+  const list=document.getElementById('mp-room-list');list.innerHTML='';
+  if(!data.length){list.textContent='Пока нет открытых комнат. Создай первую!';}
+  data.forEach(room=>{
+   const row=document.createElement('div');row.className='glass';row.style.cssText='padding:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;';
+   const info=document.createElement('div');const title=document.createElement('b');title.textContent=room.name;const sub=document.createElement('div');sub.style.cssText='font-size:11px;color:#94a3b8;margin-top:4px;';sub.textContent='Трасса: '+room.track_id+' · до '+room.max_players+' игроков';info.append(title,sub);
+   const btn=document.createElement('button');btn.className='btn btn-primary';btn.textContent='ВОЙТИ';btn.onclick=()=>this.joinRoom(room);row.append(info,btn);list.append(row);
+  });
+  this.status('Открытых комнат: '+data.length);
+ },
+ async createRoom(){
+  const name=(prompt('Название комнаты:','Apex Race')||'').trim().slice(0,40);if(!name)return;
+  const {data,error}=await apexSupabase.from('game_rooms').insert({host_id:Auth.account.id,name,track_id:Save.trackId||'default',max_players:8}).select().single();
+  if(error){this.status('Не удалось создать комнату: '+error.message);return;}await this.enterRoom(data);
+ },
+ async joinRoom(room){
+  const {error}=await apexSupabase.from('room_members').insert({room_id:room.id,user_id:Auth.account.id});
+  if(error&&!String(error.message).toLowerCase().includes('duplicate key')){this.status('Не удалось войти: '+error.message);return;}await this.enterRoom(room);
+ },
+ async enterRoom(room){
+  this.room=room;this.ready=false;Save.trackId=room.track_id;
+  document.getElementById('mp-lobby').classList.add('hidden');document.getElementById('mp-room').classList.remove('hidden');
+  document.getElementById('mp-room-title').textContent=room.name;document.getElementById('mp-start').classList.toggle('hidden',room.host_id!==Auth.account.id);
+  this.channel=apexSupabase.channel('race:'+room.id,{config:{private:true,presence:{key:Auth.account.id}}});
+  this.channel.on('presence',{event:'sync'},()=>this.renderMembers());
+  this.channel.on('broadcast',{event:'car-state'},({payload})=>this.updateRemote(payload));
+  this.channel.on('broadcast',{event:'race-start'},()=>{if(Mode!=='racing')Game.launchRace();this.close();});
+  this.channel.on('broadcast',{event:'lobby-refresh'},()=>this.renderMembers());
+  this.channel.subscribe(async status=>{
+   if(status==='SUBSCRIBED'){await this.channel.track({userId:Auth.account.id,username:Auth.account.username,ready:false});this.status('Подключено. Ожидаем игроков.');this.renderMembers();}
+   else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')this.status('Не удалось подключиться к комнате.');
+  });
+ },
+ renderMembers(){
+  if(!this.channel)return;const players=Object.values(this.channel.presenceState()).flat();const list=document.getElementById('mp-player-list');list.innerHTML='';
+  players.forEach(p=>{const row=document.createElement('div');row.className='glass';row.style.cssText='padding:9px 12px;font-size:13px;';row.textContent=(p.username||'Гонщик')+(p.userId===this.room.host_id?' · СОЗДАТЕЛЬ':'')+(p.ready?' · ГОТОВ':'');list.append(row);});
+  document.getElementById('mp-room-info').textContent='Игроков онлайн: '+players.length+'/'+this.room.max_players+' · Трасса: '+this.room.track_id;
+ },
+ async toggleReady(){this.ready=!this.ready;if(this.channel){await this.channel.track({userId:Auth.account.id,username:Auth.account.username,ready:this.ready});await this.channel.send({type:'broadcast',event:'lobby-refresh',payload:{}});}},
+ async startRace(){
+  if(!this.room||this.room.host_id!==Auth.account.id)return;
+  const {error}=await apexSupabase.from('game_rooms').update({status:'racing',started_at:new Date().toISOString()}).eq('id',this.room.id);
+  if(error){this.status('Ошибка старта: '+error.message);return;}
+  await this.channel.send({type:'broadcast',event:'race-start',payload:{}});this.close();Game.launchRace();
+ },
+ async leaveRoom(){
+  if(this.sendTimer)clearInterval(this.sendTimer);this.sendTimer=null;
+  if(this.channel){await this.channel.untrack();await apexSupabase.removeChannel(this.channel);}
+  if(this.room)await apexSupabase.from('room_members').delete().eq('room_id',this.room.id).eq('user_id',Auth.account.id);
+  this.channel=null;this.room=null;for(const v of this.remoteCars.values())scene.remove(v.mesh.root);this.remoteCars.clear();
+  document.getElementById('mp-room').classList.add('hidden');document.getElementById('mp-lobby').classList.remove('hidden');this.status('Ты покинул комнату.');this.refreshRooms();
+ },
+ updateRemote(p){
+  if(!p||p.userId===Auth.account.id||![p.x,p.z,p.yaw].every(Number.isFinite))return;
+  let r=this.remoteCars.get(p.userId);
+  if(!r){const mesh=buildCarMesh(getCarDef(),{bodyColor:p.color||'#38bdf8',rimColor:'#e2e8f0',tint:'dark'});scene.add(mesh.root);r={mesh};this.remoteCars.set(p.userId,r);}
+  r.mesh.root.position.set(p.x,p.y||0,p.z);r.mesh.root.rotation.y=p.yaw;
+ },
+ startSync(){
+  if(this.sendTimer)clearInterval(this.sendTimer);
+  this.sendTimer=setInterval(()=>{if(!this.channel||!this.room||Mode!=='racing'||!playerCar)return;
+   this.channel.send({type:'broadcast',event:'car-state',payload:{userId:Auth.account.id,username:Auth.account.username,x:playerCar.pos.x,y:playerCar.pos.y,z:playerCar.pos.z,yaw:playerCar.yaw,color:Save.bodyColor||'#ef4444'}});
+  },100);
+ }
+};
+applyGraphicsQuality(); toast('Качество графики обновлено'); },
   setVolume(v) { Save.volume = v; persistSave(); Sound.setVolume(v); document.getElementById('s-vol-val').textContent = Math.round(v*100)+'%'; },
   setWeather(w) { Save.weather = w; persistSave(); },
   setShowHud(b) { Save.showHud = b; persistSave(); },
