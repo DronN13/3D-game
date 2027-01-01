@@ -1798,7 +1798,7 @@ function drawMinimap() {
   const marker=(x,z,label,color,r=5)=>{const px=tx(x),py=tz(z);ctx.save();ctx.shadowColor=color;ctx.shadowBlur=8;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.strokeStyle='#f8fafc';ctx.stroke();if(label!==null){ctx.font='bold 8px Inter,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(String(label),px,py);}ctx.restore();};
   const s0=activeTrack.samples[0]; marker(s0.p.x,s0.p.z,'S','#22c55e',6);
   (activeTrack.checkpoints||[]).forEach((cp,i)=>marker(cp.p.x,cp.p.z,i+1,'#facc15',4));
-  marker(s0.p.x,s0.p.z,'F','#ef4444',3);
+  ctx.save(); const fx=tx(s0.p.x)+10, fy=tz(s0.p.z); ctx.fillStyle='#ef4444'; ctx.beginPath(); ctx.arc(fx,fy,4,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke(); ctx.font='bold 8px Inter,Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#fff'; ctx.fillText('F',fx,fy); ctx.restore();
   aiCars.forEach((a,idx)=>marker(a.pos.x,a.pos.z,a.number||idx+2,a.mapColor||'#facc15',5));
   marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',Save.mapMarkerColor||'#ef4444',7);
 }
