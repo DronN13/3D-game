@@ -673,7 +673,7 @@ const Sound = {
     this.engOsc.frequency.setTargetAtTime(freq, now, 0.04);
     this.engOsc2.frequency.setTargetAtTime(freq * 2.01, now, 0.04);
     this.engGain.gain.setTargetAtTime(active ? (0.09 + rpmRatio * 0.08) : 0.0, now, 0.08);
-    this.screechGain.gain.setTargetAtTime(active ? Math.min(0.025, driftAmount * 0.025) : 0.0, now, 0.10);
+    this.screechGain.gain.setTargetAtTime(0.0, now, 0.05); // Tyre/curb squeal disabled by request.
   },
   beep(freq = 600, dur = 0.18) {
     this.init(); if (!this.ctx) return;
