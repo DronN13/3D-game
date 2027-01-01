@@ -2094,7 +2094,7 @@ const Settings = {
  async leaveRoom(){
   if(this.sendTimer)clearInterval(this.sendTimer);this.sendTimer=null;
   if(this.channel){await this.channel.untrack();await apexSupabase.removeChannel(this.channel);}
-  if(this.room)await apexSupabase.from('room_members').delete().eq('room_id',this.room.id).eq('user_id',Auth.account.id);
+  if(this.room){if(this.room.host_id===Auth.account.id)await apexSupabase.from('game_rooms').delete().eq('id',this.room.id);else await apexSupabase.from('room_members').delete().eq('room_id',this.room.id).eq('user_id',Auth.account.id);}
   this.channel=null;this.room=null;for(const v of this.remoteCars.values())scene.remove(v.mesh.root);this.remoteCars.clear();
   document.getElementById('mp-room').classList.add('hidden');document.getElementById('mp-lobby').classList.remove('hidden');this.status('Ты покинул комнату.');this.refreshRooms();
  },
@@ -2237,7 +2237,7 @@ const Auth={
    this.account=result.user;window.ApexSessionData={verified:true,role:result.user.role,username:result.user.username,userId:result.user.id,coins:result.user.coins};
    Save.raceNumber=profileNumber||'0';persistSave();this.enterGame();
   }catch(e){error.textContent=e.message||'Ошибка соединения с сервером.';}
-  finally{button.disabled=false;this.render();}
+  finally{button.disabled=false;button.textContent=this.mode==='login'?'ВОЙТИ В ИГРУ':'ЗАРЕГИСТРИРОВАТЬСЯ';}
  },
  async restore(){
   const {data}=await apexSupabase.auth.getSession();if(!data.session){this.account=null;this.show();return;}
