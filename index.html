@@ -325,7 +325,7 @@
             <option value="lightning">Молния</option>
             <option value="flames">Пламя</option>
             <option value="carbon">Карбон</option>
-            <option value="number">Race Number</option>
+            <option value="number">Race Number — требуется покупка</option>
             <option value="warning">WARNING</option>
             <option value="checkered">Клетчатый флаг</option>
             <option value="neon">Night Runner</option>
@@ -1878,7 +1878,23 @@ const Garage = {
     clearTimeout(_plateTimer);
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
-  setProp(k, v) { Save[k] = v; persistSave(); this.rebuild(); this.updateStats(); },
+  setProp(k, v) {
+    if (k === 'decal' && v === 'number' && !(window.ApexSessionData && window.ApexSessionData.verified === true && Array.isArray(window.ApexSessionData.inventory) && window.ApexSessionData.inventory.includes('race_number_decal'))) {
+      toast('Сначала купи наклейку Race Number в магазине.');
+      const decal = document.getElementById('g-decal'); if (decal) decal.value = Save.decal || 'none';
+      return;
+    }
+    Save[k] = v; persistSave(); this.rebuild(); this.updateStats();
+  },
+  resetShape() {
+    ['customWidth','customLength','customRoof','customHeight'].forEach(k => Save[k] = 1);
+    persistSave(); this.rebuild(); this.renderControls(); toast('Форма кузова сброшена');
+  },
+  exportBuild() {
+    const data = { format:'apex-racing-car-build', version:1, carId:Save.carId, customWidth:Save.customWidth||1, customLength:Save.customLength||1, customRoof:Save.customRoof||1, customHeight:Save.customHeight||1, bodyColor:Save.bodyColor, rimColor:Save.rimColor, rimStyle:Save.rimStyle, decal:Save.decal, spoiler:Save.spoiler, frontBumper:Save.frontBumper, rearBumper:Save.rearBumper };
+    const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'apex-car-build.json'; a.click(); URL.revokeObjectURL(url);
+  },
   setView(v) {
     if (v === 'front') { gYaw = 0; gPitch = 0.14; gDist = 6.2; }
     else if (v === 'rear') { gYaw = Math.PI; gPitch = 0.16; gDist = 6.2; }
@@ -1898,6 +1914,10 @@ const Garage = {
     document.getElementById('g-exhaust').value = Save.exhaust;
     document.getElementById('g-tint').value = Save.tint;
     document.getElementById('g-height').value = Save.suspHeight;
+    document.getElementById('g-custom-width').value = Save.customWidth || 1;
+    document.getElementById('g-custom-length').value = Save.customLength || 1;
+    document.getElementById('g-custom-roof').value = Save.customRoof || 1;
+    document.getElementById('g-custom-height').value = Save.customHeight || 1;
     document.getElementById('g-stiff').value = Save.suspStiff;
     document.getElementById('g-engines').innerHTML = Object.entries(ENGINES).map(([k,e]) =>
       `<button class="btn ${Save.engine===k?'btn-active':''}" style="justify-content:space-between;" onclick="Garage.setProp('engine','${k}'); Garage.renderControls();"><span><b>${e.name}</b></span><span style="font-size:12px; color:#cbd5e1;">${e.hp} л.с. • ${e.maxSpeed} км/ч</span></button>`
