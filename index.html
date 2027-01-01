@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Гонки — Реалистичные 3D Гонки</title>
+<title>Apex Racing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -171,7 +171,7 @@
 
 <div id="account-screen">
   <div class="glass account-card">
-    <div class="font-racing" style="font-size:11px;letter-spacing:.25em;color:#f97316;font-weight:800;">ГОНКИ</div>
+    <div class="font-racing" style="font-size:11px;letter-spacing:.25em;color:#f97316;font-weight:800;">APEX RACING</div>
     <h2 id="account-title" class="font-racing" style="margin:8px 0 4px;">СОЗДАТЬ АККАУНТ</h2>
     <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Придумай никнейм и пароль. Аккаунт сохранится в этом браузере.</p>
     <label class="field-label" for="account-nickname">Никнейм</label>
@@ -189,7 +189,7 @@
 <div id="main-menu" class="overlay active">
   <div>
     <div class="font-racing" style="font-size:12px; letter-spacing:0.3em; color:#f97316; font-weight:700;">REALISTIC 3D MOTORSPORT</div>
-    <h1 class="font-racing" style="font-size:48px; margin:6px 0 4px; line-height:1; text-shadow:0 6px 30px rgba(0,0,0,0.65);">APEX <span style="color:#ef4444;">RACING</span> 3D</h1>
+    <h1 class="font-racing" style="font-size:48px; margin:6px 0 4px; line-height:1; text-shadow:0 6px 30px rgba(0,0,0,0.65);">APEX <span style="color:#ef4444;">RACING</span></h1>
     <div id="menu-summary" style="color:var(--muted); font-size:14px;">Загрузка...</div>
   </div>
   <div class="menu-nav">
@@ -197,12 +197,13 @@
     <button class="btn" onclick="UI.openTracks()">🛣️ Выбрать трассу</button>
     <button class="btn" onclick="UI.openCars()">🚗 Выбрать автомобиль</button>
     <button class="btn" onclick="UI.openGarage()">🔧 Гараж и тюнинг</button>
+    <button class="btn" onclick="ApexFeatures.openShop()">🛒 Магазин улучшений</button>
     <button class="btn" onclick="TrackEditor.open()">🧩 Редактор трасс (эксперимент)</button>
     <button class="btn" onclick="UI.openSettings()">⚙️ Настройки</button>
     <button class="btn" onclick="UI.openControls()">🎮 Управление</button>
     <button class="btn" onclick="UI.exitNotice()">🚪 Выход</button>
   </div>
-  <div style="font-size:12px; color:rgba(255,255,255,0.55);">WASD — управление • SPACE — ручник • SHIFT — нитро • C — камера • R — сброс • ESC — пауза</div>
+  <div style="font-size:12px; color:rgba(255,255,255,0.55);">WASD — управление • SPACE — ручник • SHIFT — нитро • C — камера • I — эмоции • Q — меню администратора • R — сброс • ESC — пауза</div>
 </div>
 
 <div id="prerace-modal" class="overlay modal-wrap hidden">
@@ -2077,5 +2078,6 @@ lastTime = performance.now();
 animate(lastTime);
 </script>
 <script src="./track-editor.js"></script>
+<script src="./apex-features.js"></script>
 </body>
 </html>
