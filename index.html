@@ -176,6 +176,8 @@
     <p id="account-subtitle" style="font-size:13px;color:var(--muted);margin:0 0 16px;">Придумай никнейм и пароль. Аккаунт сохранится в этом браузере.</p>
     <label class="field-label" for="account-nickname">Никнейм</label>
     <input id="account-nickname" type="text" maxlength="20" autocomplete="username" placeholder="Например, Racer_01">
+    <label class="field-label" for="account-car-number">Номер машины (для мини-карты)</label>
+    <input id="account-car-number" type="text" inputmode="numeric" maxlength="3" placeholder="Например, 27" value="0" />
     <label class="field-label" for="account-password">Пароль</label>
     <input id="account-password" type="password" maxlength="128" autocomplete="new-password" placeholder="Минимум 6 символов">
     <div id="account-error" class="account-error"></div>
@@ -315,6 +317,8 @@
           <input type="text" id="g-racenum" inputmode="numeric" maxlength="3" placeholder="0" oninput="Garage.setRaceNumber(this.value)" />
         </div>
         <div>
+          <label class="field-label">Цвет точки на мини-карте</label>
+          <input id="g-map-color" type="color" value="#ef4444" oninput="Garage.setProp('mapMarkerColor',this.value)" style="height:42px;padding:4px" />
           <label class="field-label">Наклейки / Ливрея</label>
           <select id="g-decal" onchange="Garage.setProp('decal', this.value)">
             <option value="none">Без наклеек</option>
@@ -615,7 +619,7 @@ const DEFAULT_SAVE = {
   customWidth: 1.00, customLength: 1.00, customRoof: 1.00, customHeight: 1.00,
   bodyColor: '#e11d48', rimColor: '#e2e8f0', rimStyle: '5spoke', tireType: 'sport',
   frontBumper: 'sport', rearBumper: 'diffuser', exhaust: 'dual', tint: 'medium',
-  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', decal: 'stripes',
+  drivetrain: 'RWD', suspHeight: 0, suspStiff: 1.0, plate: 'APEX 01', raceNumber: '0', mapMarkerColor: '#ef4444', decal: 'stripes',
   quality: 'high', weather: 'clear', volume: 0.7, showHud: true, bestTimes: {}
 };
 let Save = loadSave();
@@ -1759,24 +1763,31 @@ function drawMinimap() {
   if (!activeTrack || !playerCar) return;
   const mc = document.getElementById('minimap-canvas');
   const ctx = mc.getContext('2d');
-  ctx.clearRect(0,0,150,150);
-  let minX=1e9, maxX=-1e9, minZ=1e9, maxZ=-1e9;
-  activeTrack.samples.forEach(s => { if (s.p.x < minX) minX = s.p.x; if (s.p.x > maxX) maxX = s.p.x; if (s.p.z < minZ) minZ = s.p.z; if (s.p.z > maxZ) maxZ = s.p.z; });
-  const scale = 122 / Math.max(maxX - minX, maxZ - minZ, 1);
-  const tx = x => 14 + (x - minX) * scale, tz = z => 14 + (z - minZ) * scale;
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 4; ctx.beginPath();
-  activeTrack.samples.forEach((s, i) => i ? ctx.lineTo(tx(s.p.x), tz(s.p.z)) : ctx.moveTo(tx(s.p.x), tz(s.p.z)));
-  ctx.closePath(); ctx.stroke();
-  const drawBadge = (x, z, num, bg, fg) => {
-    const px = tx(x), py = tz(z);
-    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(px, py, 7.5, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = fg; ctx.font = 'bold 9px Inter, Arial, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(num), px, py + 0.5);
-  };
-  aiCars.forEach((a, idx) => drawBadge(a.pos.x, a.pos.z, idx + 2, '#facc15', '#0f172a'));
-  drawBadge(playerCar.pos.x, playerCar.pos.z, 1, '#ef4444', '#ffffff');
+  const w = mc.width, h = mc.height;
+  ctx.clearRect(0,0,w,h);
+  const bg = ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,'#17252a'); bg.addColorStop(1,'#0b1419');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle='rgba(148,163,184,.10)'; ctx.lineWidth=1;
+  for(let x=0;x<=w;x+=15){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<=h;y+=15){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  activeTrack.samples.forEach(p=>{minX=Math.min(minX,p.p.x);maxX=Math.max(maxX,p.p.x);minZ=Math.min(minZ,p.p.z);maxZ=Math.max(maxZ,p.p.z);});
+  const pad=19, spanX=Math.max(maxX-minX,1), spanZ=Math.max(maxZ-minZ,1);
+  const scale=Math.min((w-pad*2)/spanX,(h-pad*2)/spanZ);
+  const ox=(w-spanX*scale)/2, oy=(h-spanZ*scale)/2;
+  const tx=x=>ox+(x-minX)*scale, tz=z=>oy+(z-minZ)*scale;
+  const path=()=>{ctx.beginPath();activeTrack.samples.forEach((p,i)=>i?ctx.lineTo(tx(p.p.x),tz(p.p.z)):ctx.moveTo(tx(p.p.x),tz(p.p.z)));ctx.closePath();};
+  path();ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=13;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+  path();ctx.strokeStyle='#aab4bd';ctx.lineWidth=9;ctx.stroke();
+  path();ctx.strokeStyle='#4b5563';ctx.lineWidth=6;ctx.stroke();
+  path();ctx.setLineDash([4,5]);ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+  const marker=(x,z,label,color,r=5)=>{const px=tx(x),py=tz(z);ctx.save();ctx.shadowColor=color;ctx.shadowBlur=8;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=1.5;ctx.strokeStyle='#f8fafc';ctx.stroke();if(label!==null){ctx.font='bold 8px Inter,Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(String(label),px,py);}ctx.restore();};
+  const s0=activeTrack.samples[0]; marker(s0.p.x,s0.p.z,'S','#22c55e',6);
+  (activeTrack.checkpoints||[]).forEach((cp,i)=>marker(cp.p.x,cp.p.z,i+1,'#facc15',4));
+  marker(s0.p.x,s0.p.z,'F','#ef4444',3);
+  aiCars.forEach((a,idx)=>marker(a.pos.x,a.pos.z,a.number||idx+2,a.mapColor||'#facc15',5));
+  marker(playerCar.pos.x,playerCar.pos.z,Save.raceNumber||'0',Save.mapMarkerColor||'#ef4444',7);
 }
 function updateHUD() {
   if (!playerCar || !Save.showHud) return;
@@ -1786,7 +1797,7 @@ function updateHUD() {
   document.getElementById('h-boost').style.width = Math.round(playerCar.boost * 100) + '%';
   document.getElementById('h-time').textContent = fmtTime(lapTimer);
   document.getElementById('h-best').textContent = fmtTime(bestLap);
-  document.getElementById('h-lap').textContent = currentLap;
+  document.getElementById('h-lap').textContent = Math.max(1, raceCfg.laps - currentLap + 1);
   document.getElementById('h-total-laps').textContent = raceCfg.laps;
   document.getElementById('h-cam-name').textContent = 'Камера: ' + CAM_NAMES[cameraMode];
   const r = getRankings();
@@ -1884,7 +1895,9 @@ const Garage = {
       if (field) field.value = Save.raceNumber || '0';
       return;
     }
-    Save.raceNumber = candidate || '0'; persistSave();
+    Save.raceNumber = candidate || '0';
+    try { const acc = JSON.parse(localStorage.getItem(Auth.storageKey) || 'null'); if (acc) { acc.profileNumber = Save.raceNumber; localStorage.setItem(Auth.storageKey, JSON.stringify(acc)); } } catch (_) {}
+    persistSave();
     clearTimeout(_plateTimer);
     _plateTimer = setTimeout(() => this.rebuild(), 180);
   },
@@ -1922,6 +1935,7 @@ const Garage = {
     document.getElementById('g-car-name').textContent = getCarDef().name;
     document.getElementById('g-plate').value = Save.plate;
     document.getElementById('g-racenum').value = Save.raceNumber || '0';
+    document.getElementById('g-map-color').value = Save.mapMarkerColor || '#ef4444';
     document.getElementById('g-decal').value = Save.decal || 'none';
     document.getElementById('g-rim-style').value = Save.rimStyle;
     document.getElementById('g-tire-type').value = Save.tireType;
@@ -2014,7 +2028,7 @@ const UI = {
   },
   openGarage() { this.showOverlay('garage-ui'); Garage.open(); },
   setGarageTab(tab, btn) {
-    ['engine','aero','style','chassis'].forEach(t => document.getElementById('gtab-'+t).classList.toggle('hidden', t !== tab));
+    ['engine','aero','style','chassis','editor'].forEach(t => document.getElementById('gtab-'+t).classList.toggle('hidden', t !== tab));
     document.querySelectorAll('[data-gtab]').forEach(el => el.classList.remove('btn-active'));
     btn.classList.add('btn-active');
   },
@@ -2085,6 +2099,7 @@ const Auth = {
     document.getElementById('account-screen').classList.remove('hidden');
     document.getElementById('account-nickname').value = saved ? saved.nickname : '';
     document.getElementById('account-password').value = '';
+    document.getElementById('account-car-number').value = saved ? (saved.profileNumber || '0') : (Save.raceNumber || '0');
     this.render();
   },
   render() {
@@ -2108,21 +2123,26 @@ const Auth = {
   async submit() {
     const nickname = document.getElementById('account-nickname').value.trim();
     const password = document.getElementById('account-password').value;
+    const profileNumber = String(document.getElementById('account-car-number').value || '').replace(/[^0-9]/g,'').slice(0,3);
     const error = document.getElementById('account-error');
     if (!/^[\p{L}\p{N}_ -]{3,20}$/u.test(nickname)) { error.textContent = 'Никнейм: от 3 до 20 символов, без спецсимволов.'; return; }
+    if (profileNumber !== '' && Number(profileNumber) === 13) { error.textContent = 'Номер 13 недоступен. Выбери другой номер.'; return; }
     if (password.length < 6) { error.textContent = 'Пароль должен содержать минимум 6 символов.'; return; }
     const saved = this.readAccount();
     try {
       if (this.mode === 'register') {
         if (saved) { error.textContent = 'В этом браузере уже есть аккаунт. Войди в него.'; this.mode = 'login'; this.render(); return; }
         const derived = await this.hashPassword(password);
-        localStorage.setItem(this.storageKey, JSON.stringify({ nickname, hash: derived.hash, salt: derived.salt, version: 1 }));
+        localStorage.setItem(this.storageKey, JSON.stringify({ nickname, hash: derived.hash, salt: derived.salt, profileNumber: profileNumber || '0', version: 1 }));
       } else {
         if (!saved || saved.nickname.toLowerCase() !== nickname.toLowerCase()) { error.textContent = 'Аккаунт с таким никнеймом не найден на этом компьютере.'; return; }
         const derived = await this.hashPassword(password, saved.salt);
         if (derived.hash !== saved.hash) { error.textContent = 'Неверный пароль.'; return; }
       }
       this.account = { nickname };
+      Save.raceNumber = profileNumber || (saved && saved.profileNumber) || '0';
+      if (this.mode === 'login' && saved) { saved.profileNumber = Save.raceNumber; localStorage.setItem(this.storageKey, JSON.stringify(saved)); }
+      persistSave();
       this.enterGame();
     } catch (e) {
       error.textContent = e.message || 'Не удалось сохранить аккаунт в браузере.';
